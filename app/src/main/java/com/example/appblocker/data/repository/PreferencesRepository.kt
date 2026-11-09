@@ -119,12 +119,12 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setBlockedPackages(packages: Set<String>) {
         val currentSchedule = cachedSchedule.value
-        // If actively running in strict mode, prevent modifying blocked apps
-        if (currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
-            return
-        }
+        val isLocked = currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)
         context.dataStore.edit { prefs ->
-            prefs[KEY_BLOCKED_PACKAGES] = packages
+            val current = prefs[KEY_BLOCKED_PACKAGES] ?: DEFAULT_BLOCKED_PACKAGES
+            // In strict mode, you can only ADD apps, never remove existing blocked apps
+            val finalPackages = if (isLocked) (current + packages) else packages
+            prefs[KEY_BLOCKED_PACKAGES] = finalPackages
         }
     }
 

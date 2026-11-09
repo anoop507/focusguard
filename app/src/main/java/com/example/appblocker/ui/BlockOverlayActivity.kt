@@ -83,23 +83,33 @@ class BlockOverlayActivity : ComponentActivity() {
 
     private lateinit var appRepository: AppRepository
     private lateinit var preferencesRepository: PreferencesRepository
+    private var currentAppName by mutableStateOf("Instagram")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appRepository = AppRepository(this)
         preferencesRepository = PreferencesRepository.getInstance(this)
 
-        val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: "Instagram"
-        val appName = appRepository.getAppName(packageName)
+        val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: "com.instagram.android"
+        currentAppName = appRepository.getAppName(packageName)
 
         setContent {
             AppBlockerTheme {
                 BlockOverlayContent(
-                    appName = appName,
+                    appName = currentAppName,
                     preferencesRepository = preferencesRepository,
                     onGoHome = { navigateHome() }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: "com.instagram.android"
+        if (::appRepository.isInitialized) {
+            currentAppName = appRepository.getAppName(packageName)
         }
     }
 
