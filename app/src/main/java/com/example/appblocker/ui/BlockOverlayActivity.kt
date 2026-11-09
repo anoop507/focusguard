@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,26 +15,38 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,12 +65,15 @@ import com.example.appblocker.ui.theme.AppBlockerTheme
 import com.example.appblocker.ui.theme.BackgroundDark
 import com.example.appblocker.ui.theme.BlockedRose
 import com.example.appblocker.ui.theme.PrimaryIndigo
+import com.example.appblocker.ui.theme.SurfaceDark
+import com.example.appblocker.ui.theme.SurfaceElevated
 import com.example.appblocker.ui.theme.TextMuted
 import com.example.appblocker.ui.theme.TextPrimary
 import com.example.appblocker.ui.theme.TextSecondary
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+import kotlin.random.Random
 
 class BlockOverlayActivity : ComponentActivity() {
 
@@ -79,6 +96,7 @@ class BlockOverlayActivity : ComponentActivity() {
             AppBlockerTheme {
                 BlockOverlayContent(
                     appName = appName,
+                    preferencesRepository = preferencesRepository,
                     onGoHome = { navigateHome() }
                 )
             }
@@ -103,11 +121,23 @@ class BlockOverlayActivity : ComponentActivity() {
 @Composable
 fun BlockOverlayContent(
     appName: String,
+    preferencesRepository: PreferencesRepository,
     onGoHome: () -> Unit
 ) {
+    val quotes by preferencesRepository.allQuotesFlow.collectAsState(initial = PreferencesRepository.DEFAULT_QUOTES)
+    val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = preferencesRepository.cachedSchedule.value)
+
+    var currentQuoteIndex by remember { mutableIntStateOf(0) }
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
 
-    // Update time countdown every 5 seconds
+    // Pick a random quote on initial display
+    LaunchedEffect(quotes) {
+        if (quotes.isNotEmpty()) {
+            currentQuoteIndex = Random.nextInt(quotes.size)
+        }
+    }
+
+    // Refresh time remaining periodically
     LaunchedEffect(Unit) {
         while (true) {
             delay(5000L)
@@ -115,111 +145,177 @@ fun BlockOverlayContent(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.12f,
+    val timeRemaining = TimeScheduleValidator.getTimeRemaining(schedule, currentTime)
+
+    // Breathing guide animation (4s inhale, 4s exhale)
+    val infiniteTransition = rememberInfiniteTransition(label = "breath")
+    val breathScale by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
+            animation = tween(4000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "pulseScale"
+        label = "breathScale"
     )
+
+    val currentQuote = if (quotes.isNotEmpty()) quotes[currentQuoteIndex % quotes.size] else "Stay focused on what matters most."
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BackgroundDark.copy(alpha = 0.96f)
+        color = BackgroundDark.copy(alpha = 0.98f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(28.dp),
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Pulsing Lock Icon Badge
+            // Pulsing Mindfulness Breathing Sphere
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(110.dp)
-                    .scale(pulseScale)
-                    .background(BlockedRose.copy(alpha = 0.15f), shape = CircleShape)
+                    .size(100.dp)
+                    .scale(breathScale)
+                    .background(PrimaryIndigo.copy(alpha = 0.15f), shape = CircleShape)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(76.dp)
-                        .background(BlockedRose.copy(alpha = 0.3f), shape = CircleShape)
+                        .size(65.dp)
+                        .background(BlockedRose.copy(alpha = 0.25f), shape = CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = "App Locked",
                         tint = BlockedRose,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Focus Window Active",
+                text = "STRICT LOCKDOWN ACTIVE",
                 style = MaterialTheme.typography.labelLarge,
                 color = BlockedRose,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.sp
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "$appName is Blocked",
+                text = "$appName is Locked",
                 style = MaterialTheme.typography.headlineLarge,
                 color = TextPrimary,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Take a breath and step away.\nThis app is restricted during your scheduled quiet hours (9:00 PM – 12:00 PM).",
-                style = MaterialTheme.typography.bodyLarge,
+                text = if (timeRemaining != null) {
+                    "Unlocks at ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} (${TimeScheduleValidator.formatRemainingTime(timeRemaining)} remaining)"
+                } else {
+                    "Restricted during your focus window"
+                },
+                style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
-                textAlign = TextAlign.Center,
-                lineHeight = 24.sp
+                textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Action button to go home safely
+            // Mindfulness Quote Card
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.SelfImprovement,
+                                contentDescription = null,
+                                tint = PrimaryIndigo,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Mindful Pause",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PrimaryIndigo,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                if (quotes.isNotEmpty()) {
+                                    currentQuoteIndex = (currentQuoteIndex + 1) % quotes.size
+                                }
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Next Quote",
+                                tint = TextMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = currentQuote,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary,
+                        fontStyle = FontStyle.Italic,
+                        lineHeight = 24.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // Primary Exit Action
             Button(
                 onClick = onGoHome,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryIndigo
-                )
+                    .height(54.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
             ) {
                 Icon(
                     imageVector = Icons.Default.Home,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Return to Home Screen",
+                    text = "Close & Return to Home",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Building self-control, one session at a time.",
+                text = "Take 3 deep breaths. Your goals are worth more than a feed.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextMuted,
                 textAlign = TextAlign.Center

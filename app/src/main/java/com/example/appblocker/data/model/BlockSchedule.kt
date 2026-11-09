@@ -6,6 +6,6 @@ data class BlockSchedule(
     val endHour: Int = 12,      // 12:00 PM next day
     val endMinute: Int = 0,
     val isEnabled: Boolean = true,
-    val activeDays: Set<Int> = (1..7).toSet(), // 1 = Monday, 7 = Sunday (java.time.DayOfWeek.value)
-    val strictMode: Boolean = false
+    val activeDays: Set<Int> = (1..7).toSet(), // 1 = Monday, 7 = Sunday
+    val strictMode: Boolean = true // Always strict by default
 )

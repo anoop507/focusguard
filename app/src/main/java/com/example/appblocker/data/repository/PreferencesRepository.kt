@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.appblocker.data.model.BlockSchedule
+import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_ENABLED = booleanPreferencesKey("schedule_enabled")
         private val KEY_ACTIVE_DAYS = stringSetPreferencesKey("active_days")
         private val KEY_STRICT_MODE = booleanPreferencesKey("strict_mode")
+        private val KEY_CUSTOM_QUOTES = stringSetPreferencesKey("custom_quotes")
 
         // Default apps to suggest blocking
         val DEFAULT_BLOCKED_PACKAGES = setOf(
@@ -41,6 +43,20 @@ class PreferencesRepository(private val context: Context) {
             "com.twitter.android",
             "com.reddit.frontpage",
             "com.zhiliaoapp.musically" // TikTok
+        )
+
+        // Inspirational and mindfulness quotes on focus, distraction, and intentional living
+        val DEFAULT_QUOTES = listOf(
+            "“You have power over your mind - not outside events. Realize this, and you will find strength.” — Marcus Aurelius",
+            "“The cost of a thing is the amount of what I call life which is required to be exchanged for it.” — Henry David Thoreau",
+            "“Deep work is the ability to focus without distraction on a cognitively demanding task.” — Cal Newport",
+            "“It is not that we have a short time to live, but that we waste a lot of it.” — Seneca",
+            "“You do not rise to the level of your goals. You fall to the level of your systems.” — James Clear",
+            "“Wherever you are, be there totally.” — Eckhart Tolle",
+            "“The ability to resist distraction is the single greatest competitive advantage of our time.”",
+            "“What you do today is important because you are exchanging a day of your life for it.”",
+            "“Notice the urge to scroll. Breathe in, breathe out. Let the impulse pass like a wave.”",
+            "“Your future is created by what you do today, not tomorrow.”"
         )
 
         @Volatile
@@ -69,15 +85,24 @@ class PreferencesRepository(private val context: Context) {
             endMinute = prefs[KEY_END_MINUTE] ?: 0,
             isEnabled = prefs[KEY_ENABLED] ?: true,
             activeDays = if (days.isEmpty()) (1..7).toSet() else days,
-            strictMode = prefs[KEY_STRICT_MODE] ?: false
+            strictMode = prefs[KEY_STRICT_MODE] ?: true // Always true by default
         )
+    }
+
+    val customQuotesFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[KEY_CUSTOM_QUOTES] ?: emptySet()
+    }
+
+    val allQuotesFlow: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        val custom = prefs[KEY_CUSTOM_QUOTES] ?: emptySet()
+        (custom.toList() + DEFAULT_QUOTES).distinct()
     }
 
     // Hot state flow for low-latency queries from AccessibilityService
     val cachedSchedule: StateFlow<BlockSchedule> = scheduleFlow.stateIn(
         scope = applicationScope,
         started = SharingStarted.Eagerly,
-        initialValue = BlockSchedule()
+        initialValue = BlockSchedule(strictMode = true)
     )
 
     val cachedBlockedPackages: StateFlow<Set<String>> = blockedPackagesFlow.stateIn(
@@ -86,13 +111,28 @@ class PreferencesRepository(private val context: Context) {
         initialValue = DEFAULT_BLOCKED_PACKAGES
     )
 
+    val cachedQuotes: StateFlow<List<String>> = allQuotesFlow.stateIn(
+        scope = applicationScope,
+        started = SharingStarted.Eagerly,
+        initialValue = DEFAULT_QUOTES
+    )
+
     suspend fun setBlockedPackages(packages: Set<String>) {
+        val currentSchedule = cachedSchedule.value
+        // If actively running in strict mode, prevent modifying blocked apps
+        if (currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
+            return
+        }
         context.dataStore.edit { prefs ->
             prefs[KEY_BLOCKED_PACKAGES] = packages
         }
     }
 
-    suspend fun togglePackage(packageName: String, shouldBlock: Boolean) {
+    suspend fun togglePackage(packageName: String, shouldBlock: Boolean): Boolean {
+        val currentSchedule = cachedSchedule.value
+        if (!shouldBlock && currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
+            return false // Blocked by strict mode
+        }
         context.dataStore.edit { prefs ->
             val current = prefs[KEY_BLOCKED_PACKAGES] ?: DEFAULT_BLOCKED_PACKAGES
             val updated = if (shouldBlock) {
@@ -102,9 +142,15 @@ class PreferencesRepository(private val context: Context) {
             }
             prefs[KEY_BLOCKED_PACKAGES] = updated
         }
+        return true
     }
 
-    suspend fun updateSchedule(schedule: BlockSchedule) {
+    suspend fun updateSchedule(schedule: BlockSchedule): Boolean {
+        val currentSchedule = cachedSchedule.value
+        // If actively running in strict mode, disallow modifying schedule
+        if (currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
+            return false
+        }
         context.dataStore.edit { prefs ->
             prefs[KEY_START_HOUR] = schedule.startHour
             prefs[KEY_START_MINUTE] = schedule.startMinute
@@ -114,11 +160,34 @@ class PreferencesRepository(private val context: Context) {
             prefs[KEY_ACTIVE_DAYS] = schedule.activeDays.map { it.toString() }.toSet()
             prefs[KEY_STRICT_MODE] = schedule.strictMode
         }
+        return true
     }
 
-    suspend fun setScheduleEnabled(enabled: Boolean) {
+    suspend fun setScheduleEnabled(enabled: Boolean): Boolean {
+        val currentSchedule = cachedSchedule.value
+        // Non-bypassable strict enforcement during active window
+        if (!enabled && currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
+            return false
+        }
         context.dataStore.edit { prefs ->
             prefs[KEY_ENABLED] = enabled
+        }
+        return true
+    }
+
+    suspend fun addCustomQuote(quote: String) {
+        val trimmed = quote.trim()
+        if (trimmed.isBlank()) return
+        context.dataStore.edit { prefs ->
+            val current = prefs[KEY_CUSTOM_QUOTES] ?: emptySet()
+            prefs[KEY_CUSTOM_QUOTES] = current + trimmed
+        }
+    }
+
+    suspend fun removeCustomQuote(quote: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[KEY_CUSTOM_QUOTES] ?: emptySet()
+            prefs[KEY_CUSTOM_QUOTES] = current - quote
         }
     }
 }

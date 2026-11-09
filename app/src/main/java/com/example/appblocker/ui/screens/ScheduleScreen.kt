@@ -80,6 +80,8 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
             fontWeight = FontWeight.Bold
         )
 
+        val isCurrentlyActive = TimeScheduleValidator.isScheduleActive(schedule)
+
         // Master Enable Card
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -102,21 +104,34 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = if (schedule.isEnabled) "Actively enforcing schedule" else "Temporarily paused",
+                        text = if (isCurrentlyActive)
+                            "🔒 Strict Lock Active: Cannot be paused until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}"
+                        else if (schedule.isEnabled)
+                            "Ready to lock from 9:00 PM to 12:00 PM"
+                        else
+                            "Temporarily paused",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (schedule.isEnabled) ActiveEmerald else TextMuted
+                        color = if (isCurrentlyActive) BlockedRose else if (schedule.isEnabled) ActiveEmerald else TextMuted
                     )
                 }
                 Switch(
                     checked = schedule.isEnabled,
                     onCheckedChange = { isChecked ->
-                        coroutineScope.launch {
-                            preferencesRepository.setScheduleEnabled(isChecked)
+                        if (!isChecked && isCurrentlyActive) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Strict Mode is Active: Schedule cannot be paused during lock hours.",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            coroutineScope.launch {
+                                preferencesRepository.setScheduleEnabled(isChecked)
+                            }
                         }
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = PrimaryIndigo
+                        checkedTrackColor = if (isCurrentlyActive) BlockedRose else PrimaryIndigo
                     )
                 )
             }

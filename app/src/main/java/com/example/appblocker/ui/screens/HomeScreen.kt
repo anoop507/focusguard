@@ -1,5 +1,6 @@
 package com.example.appblocker.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
@@ -33,7 +33,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -41,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,39 +74,24 @@ fun HomeScreen(
     preferencesRepository: PreferencesRepository,
     onNavigateToSchedule: () -> Unit,
     onNavigateToApps: () -> Unit,
-    onNavigateToPermissions: () -> Unit
+    onNavigateToPermissions: () -> Unit,
+    onNavigateToQuotes: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule())
+    val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule(strictMode = true))
     val blockedPackages by preferencesRepository.blockedPackagesFlow.collectAsState(initial = PreferencesRepository.DEFAULT_BLOCKED_PACKAGES)
+    val quotes by preferencesRepository.allQuotesFlow.collectAsState(initial = PreferencesRepository.DEFAULT_QUOTES)
 
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var isAccessibilityReady by remember { mutableStateOf(false) }
-
-    // State for Strict Mode Unlock Cooldown Dialog
-    var showStrictUnlockDialog by remember { mutableStateOf(false) }
-    var cooldownSecondsLeft by remember { mutableIntStateOf(60) }
-    var isCooldownCounting by remember { mutableStateOf(false) }
+    var showStrictLockedDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
             isAccessibilityReady = BlockerAccessibilityService.isServiceEnabled(context)
             delay(1500L)
-        }
-    }
-
-    // Cooldown timer loop
-    LaunchedEffect(isCooldownCounting, cooldownSecondsLeft) {
-        if (isCooldownCounting && cooldownSecondsLeft > 0) {
-            delay(1000L)
-            cooldownSecondsLeft -= 1
-        } else if (isCooldownCounting && cooldownSecondsLeft == 0) {
-            // Unlocked after waiting full 60 seconds
-            isCooldownCounting = false
-            showStrictUnlockDialog = false
-            preferencesRepository.setScheduleEnabled(false)
         }
     }
 
@@ -136,7 +119,7 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Social Media App Blocker",
+                    text = "Unbreakable App Blocker",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -152,7 +135,7 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = if (isCurrentlyActive) "LOCKED" else "STANDBY",
+                    text = if (isCurrentlyActive) "STRICT LOCK" else "STANDBY",
                     color = if (isCurrentlyActive) BlockedRose else TextSecondary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
@@ -179,7 +162,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = if (isCurrentlyActive) "Focus Session Active" else "Focus Window Inactive",
+                        text = if (isCurrentlyActive) "Strict Focus Window Active" else "Focus Window Inactive",
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                         fontSize = 18.sp,
@@ -199,7 +182,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Unlocks at ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}",
+                        text = "Unlocks automatically at ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -213,7 +196,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Overnight until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} next day",
+                        text = "Runs overnight until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} next day",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -229,29 +212,28 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Enforce Block Schedule",
+                            text = "Block Enforcement",
                             style = MaterialTheme.typography.bodyLarge,
                             color = TextPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
-                        if (schedule.strictMode && isCurrentlyActive) {
-                            Text(
-                                text = "🔒 Strict Mode Active (Requires 60s cooldown to pause)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = BlockedRose,
-                                fontSize = 12.sp
-                            )
-                        }
+                        Text(
+                            text = if (isCurrentlyActive)
+                                "🔒 Unbreakable: Cannot be turned off until 12:00 PM"
+                            else
+                                "Ready. Turns on automatically at 9:00 PM",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isCurrentlyActive) BlockedRose else TextMuted,
+                            fontSize = 12.sp
+                        )
                     }
 
                     Switch(
                         checked = schedule.isEnabled,
                         onCheckedChange = { isChecked ->
-                            if (!isChecked && schedule.strictMode && isCurrentlyActive) {
-                                // Trigger 60-second cooldown friction
-                                cooldownSecondsLeft = 60
-                                isCooldownCounting = false
-                                showStrictUnlockDialog = true
+                            if (!isChecked && isCurrentlyActive) {
+                                // Strictly non-bypassable!
+                                showStrictLockedDialog = true
                             } else {
                                 coroutineScope.launch {
                                     preferencesRepository.setScheduleEnabled(isChecked)
@@ -260,75 +242,10 @@ fun HomeScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = PrimaryIndigo
+                            checkedTrackColor = if (isCurrentlyActive) BlockedRose else PrimaryIndigo
                         )
                     )
                 }
-            }
-        }
-
-        // Strict Mode Card (Anti-Cheat)
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(if (schedule.strictMode) BlockedRose.copy(alpha = 0.15f) else SurfaceElevated, shape = CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = if (schedule.strictMode) BlockedRose else TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Strict Mode (Anti-Cheat)",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = if (schedule.strictMode)
-                            "Blocks impulsive toggling off. Requires 60s cooldown timer to pause."
-                        else
-                            "Turn on to prevent easily switching off the blocker when tempted.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextMuted,
-                        fontSize = 13.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Switch(
-                    checked = schedule.strictMode,
-                    onCheckedChange = { isChecked ->
-                        coroutineScope.launch {
-                            preferencesRepository.updateSchedule(schedule.copy(strictMode = isChecked))
-                        }
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = BlockedRose
-                    )
-                )
             }
         }
 
@@ -376,15 +293,23 @@ fun HomeScreen(
 
         // Navigation Action Cards
         Text(
-            text = "Settings",
+            text = "Controls & Content",
             style = MaterialTheme.typography.titleLarge,
             color = TextPrimary,
             fontWeight = FontWeight.Bold
         )
 
         NavActionCard(
+            title = "Mindfulness & Quotes",
+            subtitle = "${quotes.size} quotes active • Add personal reminders",
+            icon = Icons.Default.FormatQuote,
+            iconTint = PrimaryIndigo,
+            onClick = onNavigateToQuotes
+        )
+
+        NavActionCard(
             title = "Block Schedule",
-            subtitle = "${TimeScheduleValidator.formatTime12Hour(schedule.startHour, schedule.startMinute)} – ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} (${schedule.activeDays.size} days/week)",
+            subtitle = "${TimeScheduleValidator.formatTime12Hour(schedule.startHour, schedule.startMinute)} – ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}",
             icon = Icons.Default.Schedule,
             onClick = onNavigateToSchedule
         )
@@ -397,81 +322,39 @@ fun HomeScreen(
         )
 
         NavActionCard(
-            title = "Permissions & System Health",
-            subtitle = if (isAccessibilityReady) "All permissions active" else "Action needed",
+            title = "Permissions & Setup",
+            subtitle = if (isAccessibilityReady) "Active & protecting" else "Action needed",
             icon = Icons.Default.Security,
             iconTint = if (isAccessibilityReady) ActiveEmerald else BlockedRose,
             onClick = onNavigateToPermissions
         )
     }
 
-    // Strict Mode 60s Mindfulness Unlock Dialog
-    if (showStrictUnlockDialog) {
+    // Unbreakable Strict Lock Dialog
+    if (showStrictLockedDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showStrictUnlockDialog = false
-                isCooldownCounting = false
-            },
+            onDismissRequest = { showStrictLockedDialog = false },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Lock, contentDescription = null, tint = BlockedRose)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Strict Mode Active", fontWeight = FontWeight.Bold)
+                    Text("Strict Mode Lockdown", fontWeight = FontWeight.Bold)
                 }
             },
             text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "You committed to keeping social media locked until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    if (isCooldownCounting) {
-                        Text(
-                            text = "$cooldownSecondsLeft",
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = BlockedRose
-                        )
-                        Text(
-                            text = "Seconds remaining to pause",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextMuted
-                        )
-                    } else {
-                        Text(
-                            text = "To eliminate impulsive checking, wait through a 60-second mindfulness pause to unlock.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextPrimary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                Text(
+                    text = "You requested unbreakable protection. FocusGuard cannot be turned off and apps cannot be unblocked until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}.\n\nTake a deep breath and stay focused on what truly matters.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    lineHeight = 22.sp
+                )
             },
             confirmButton = {
-                if (!isCooldownCounting) {
-                    Button(
-                        onClick = { isCooldownCounting = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = BlockedRose)
-                    ) {
-                        Text("Start 60s Timer")
-                    }
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = {
-                        showStrictUnlockDialog = false
-                        isCooldownCounting = false
-                    }
+                Button(
+                    onClick = { showStrictLockedDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
                 ) {
-                    Text("Stay Focused (Cancel)")
+                    Text("I Understand, Stay Focused")
                 }
             },
             containerColor = SurfaceDark
