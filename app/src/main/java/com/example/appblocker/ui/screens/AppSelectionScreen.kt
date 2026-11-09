@@ -194,6 +194,9 @@ fun AppSelectionScreen(
                 CircularProgressIndicator(color = PrimaryIndigo)
             }
         } else {
+            val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule())
+            val isCurrentlyActive = TimeScheduleValidator.isScheduleActive(schedule)
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -203,8 +206,16 @@ fun AppSelectionScreen(
                         app = app,
                         isBlocked = blockedPackages.contains(app.packageName),
                         onToggle = { shouldBlock ->
-                            coroutineScope.launch {
-                                preferencesRepository.togglePackage(app.packageName, shouldBlock)
+                            if (!shouldBlock && schedule.strictMode && isCurrentlyActive) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Strict Mode Active: Apps cannot be unblocked during active hours.",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                coroutineScope.launch {
+                                    preferencesRepository.togglePackage(app.packageName, shouldBlock)
+                                }
                             }
                         }
                     )

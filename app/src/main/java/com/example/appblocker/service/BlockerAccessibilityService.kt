@@ -20,7 +20,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "BlockerService"
-        private const val DEBOUNCE_INTERVAL_MS = 600L
+        private const val DEBOUNCE_INTERVAL_MS = 250L
 
         // System packages that should never be intercepted
         private val SYSTEM_WHITELIST = setOf(
@@ -31,13 +31,12 @@ class BlockerAccessibilityService : AccessibilityService() {
             "com.sec.android.app.launcher",
             "com.miui.home",
             "com.oppo.launcher",
+            "com.oneplus.launcher",
             "com.huawei.android.launcher",
+            "com.transsion.hilauncher",
             "android"
         )
 
-        /**
-         * Checks whether this accessibility service is currently enabled by the user in Android settings.
-         */
         fun isServiceEnabled(context: Context): Boolean {
             val expectedServiceName = "${context.packageName}/${BlockerAccessibilityService::class.java.canonicalName}"
             val enabledServicesSetting = Settings.Secure.getString(
@@ -66,31 +65,25 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        serviceInfo = AccessibilityServiceInfo().apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            notificationTimeout = 0
-            flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        }
-        Log.d(TAG, "BlockerAccessibilityService connected with zero timeout and instant window detection")
+        val info = serviceInfo ?: AccessibilityServiceInfo()
+        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+        info.notificationTimeout = 0
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        serviceInfo = info
+        Log.d(TAG, "BlockerAccessibilityService connected with zero latency configuration")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
-        val eventType = event.eventType
-        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) {
-            return
-        }
-
+        // Extract target package name from either the event or the active window
         val targetPackage = event.packageName?.toString()
             ?: rootInActiveWindow?.packageName?.toString()
             ?: return
 
-        // Never intercept self or launcher/system UI
+        // Never intercept self or home launchers
         if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage)) {
             return
         }
@@ -112,9 +105,9 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         lastBlockedTime = now
         lastBlockedPackage = targetPackage
-        Log.w(TAG, "Instant intercept of blocked app: $targetPackage")
+        Log.w(TAG, "Instantly blocking access to: $targetPackage")
 
-        // 1. Immediately launch full-screen BlockOverlayActivity to instantly cover the app (< 50ms)
+        // 1. Immediately launch full screen block overlay
         val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -124,7 +117,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
         startActivity(overlayIntent)
 
-        // 2. Dispatches home action to demote the blocked app from foreground
+        // 2. Also command system to go home so the blocked app doesn't run underneath
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
