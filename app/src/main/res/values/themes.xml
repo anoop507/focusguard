@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.AppBlocker" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#121826</item>
+        <item name="android:navigationBarColor">#121826</item>
+    </style>
+
+    <style name="Theme.AppBlocker.Overlay" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#E60F172A</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

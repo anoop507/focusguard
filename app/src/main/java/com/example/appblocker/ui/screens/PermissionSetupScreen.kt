@@ -1,0 +1,237 @@
+package com.example.appblocker.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.appblocker.service.BlockerAccessibilityService
+import com.example.appblocker.ui.theme.ActiveEmerald
+import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.ui.theme.PrimaryIndigo
+import com.example.appblocker.ui.theme.SurfaceDark
+import com.example.appblocker.ui.theme.TextMuted
+import com.example.appblocker.ui.theme.TextPrimary
+import com.example.appblocker.ui.theme.TextSecondary
+
+@Composable
+fun PermissionSetupScreen() {
+    val context = LocalContext.current
+    var isAccessibilityEnabled by remember { mutableStateOf(false) }
+    var isOverlayEnabled by remember { mutableStateOf(false) }
+
+    fun refreshPermissions() {
+        isAccessibilityEnabled = BlockerAccessibilityService.isServiceEnabled(context)
+        isOverlayEnabled = Settings.canDrawOverlays(context)
+    }
+
+    LaunchedEffect(Unit) {
+        refreshPermissions()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text(
+            text = "Required Permissions",
+            style = MaterialTheme.typography.headlineMedium,
+            color = TextPrimary,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = "To reliably detect when Instagram or other apps are launched and show the blocking screen, Android requires the following two permissions:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary
+        )
+
+        // Permission Card 1: Accessibility Service
+        PermissionCard(
+            title = "Accessibility Service",
+            description = "Allows FocusGuard to detect in real-time when a blocked app is opened.",
+            isGranted = isAccessibilityEnabled,
+            icon = Icons.Default.AccessibilityNew,
+            onGrantClick = {
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                context.startActivity(intent)
+            }
+        )
+
+        // Permission Card 2: Overlay Permission
+        PermissionCard(
+            title = "Display Over Other Apps",
+            description = "Allows FocusGuard to display the full-screen block screen on top of Instagram.",
+            isGranted = isOverlayEnabled,
+            icon = Icons.Default.Layers,
+            onGrantClick = {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}")
+                )
+                context.startActivity(intent)
+            }
+        )
+
+        // Informational tip about battery optimization
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = SurfaceDark)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Pro Tip for Stability",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "In your phone's App Info for FocusGuard, set Battery to 'Unrestricted' so Android doesn't put the app to sleep while you are resting.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PermissionCard(
+    title: String,
+    description: String,
+    isGranted: Boolean,
+    icon: ImageVector,
+    onGrantClick: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(
+                            if (isGranted) ActiveEmerald.copy(alpha = 0.15f) else PrimaryIndigo.copy(alpha = 0.15f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (isGranted) ActiveEmerald else PrimaryIndigo,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isGranted) "Permission Granted" else "Action Required",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isGranted) ActiveEmerald else BlockedRose,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Icon(
+                    imageVector = if (isGranted) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = if (isGranted) ActiveEmerald else BlockedRose,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (!isGranted) {
+                Button(
+                    onClick = onGrantClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                ) {
+                    Text(text = "Grant Permission", fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = onGrantClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(text = "Review in Settings", color = TextSecondary)
+                }
+            }
+        }
+    }
+}

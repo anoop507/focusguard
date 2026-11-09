@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">FocusGuard</string>
+    <string name="accessibility_service_label">FocusGuard App Interceptor</string>
+    <string name="accessibility_service_description">Monitors foreground applications to enforce scheduled app blocking (such as Instagram and other social apps) during your designated focus window.</string>
+</resources>
