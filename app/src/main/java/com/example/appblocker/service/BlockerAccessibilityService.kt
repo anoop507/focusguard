@@ -20,7 +20,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "BlockerService"
-        private const val DEBOUNCE_INTERVAL_MS = 800L
+        private const val DEBOUNCE_INTERVAL_MS = 600L
 
         // System packages that should never be intercepted
         private val SYSTEM_WHITELIST = setOf(
@@ -67,18 +67,28 @@ class BlockerAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         serviceInfo = AccessibilityServiceInfo().apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            notificationTimeout = 50
+            notificationTimeout = 0
             flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
-        Log.d(TAG, "BlockerAccessibilityService connected")
+        Log.d(TAG, "BlockerAccessibilityService connected with zero timeout and instant window detection")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
 
-        val targetPackage = event.packageName?.toString() ?: return
+        val eventType = event.eventType
+        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) {
+            return
+        }
+
+        val targetPackage = event.packageName?.toString()
+            ?: rootInActiveWindow?.packageName?.toString()
+            ?: return
 
         // Never intercept self or launcher/system UI
         if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage)) {
@@ -102,19 +112,20 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         lastBlockedTime = now
         lastBlockedPackage = targetPackage
-        Log.w(TAG, "Intercepted launch of blocked app: $targetPackage during active schedule")
+        Log.w(TAG, "Instant intercept of blocked app: $targetPackage")
 
-        // 1. Immediately send user to Home screen to stop the target app from running
-        performGlobalAction(GLOBAL_ACTION_HOME)
-
-        // 2. Launch our full-screen BlockOverlayActivity to inform the user
+        // 1. Immediately launch full-screen BlockOverlayActivity to instantly cover the app (< 50ms)
         val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
             putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
         }
         startActivity(overlayIntent)
+
+        // 2. Dispatches home action to demote the blocked app from foreground
+        performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
     override fun onInterrupt() {
