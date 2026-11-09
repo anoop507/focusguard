@@ -21,9 +21,22 @@ android {
         }
     }
 
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("${rootDir}/keystore/fixed-debug.jks")
+            storePassword = "focusguardpassword"
+            keyAlias = "focusguard"
+            keyPassword = "focusguardpassword"
+        }
+    }
+
     buildTypes {
-        release {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("fixed")
+        }
+        getByName("release") {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("fixed")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

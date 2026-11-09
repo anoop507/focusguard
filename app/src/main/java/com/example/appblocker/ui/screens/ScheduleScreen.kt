@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -63,8 +65,11 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
     val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule())
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    var showFrozenDialog by remember { mutableStateOf(false) }
 
     val dayNames = listOf("M", "T", "W", "T", "F", "S", "S")
+
+    val isCurrentlyActive = TimeScheduleValidator.isScheduleActive(schedule)
 
     Column(
         modifier = Modifier
@@ -79,8 +84,6 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
             color = TextPrimary,
             fontWeight = FontWeight.Bold
         )
-
-        val isCurrentlyActive = TimeScheduleValidator.isScheduleActive(schedule)
 
         // Master Enable Card
         Card(
@@ -118,11 +121,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                     checked = schedule.isEnabled,
                     onCheckedChange = { isChecked ->
                         if (!isChecked && isCurrentlyActive) {
-                            android.widget.Toast.makeText(
-                                context,
-                                "Strict Mode is Active: Schedule cannot be paused during lock hours.",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
+                            showFrozenDialog = true
                         } else {
                             coroutineScope.launch {
                                 preferencesRepository.setScheduleEnabled(isChecked)
@@ -164,19 +163,23 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         icon = Icons.Default.NightsStay,
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            TimePickerDialog(
-                                context,
-                                { _, hour, minute ->
-                                    coroutineScope.launch {
-                                        preferencesRepository.updateSchedule(
-                                            schedule.copy(startHour = hour, startMinute = minute)
-                                        )
-                                    }
-                                },
-                                schedule.startHour,
-                                schedule.startMinute,
-                                false
-                            ).show()
+                            if (isCurrentlyActive) {
+                                showFrozenDialog = true
+                            } else {
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute ->
+                                        coroutineScope.launch {
+                                            preferencesRepository.updateSchedule(
+                                                schedule.copy(startHour = hour, startMinute = minute)
+                                            )
+                                        }
+                                    },
+                                    schedule.startHour,
+                                    schedule.startMinute,
+                                    false
+                                ).show()
+                            }
                         }
                     )
 
@@ -187,19 +190,23 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         icon = Icons.Default.WbSunny,
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            TimePickerDialog(
-                                context,
-                                { _, hour, minute ->
-                                    coroutineScope.launch {
-                                        preferencesRepository.updateSchedule(
-                                            schedule.copy(endHour = hour, endMinute = minute)
-                                        )
-                                    }
-                                },
-                                schedule.endHour,
-                                schedule.endMinute,
-                                false
-                            ).show()
+                            if (isCurrentlyActive) {
+                                showFrozenDialog = true
+                            } else {
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute ->
+                                        coroutineScope.launch {
+                                            preferencesRepository.updateSchedule(
+                                                schedule.copy(endHour = hour, endMinute = minute)
+                                            )
+                                        }
+                                    },
+                                    schedule.endHour,
+                                    schedule.endMinute,
+                                    false
+                                ).show()
+                            }
                         }
                     )
                 }
@@ -261,13 +268,17 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                                     shape = CircleShape
                                 )
                                 .clickable {
-                                    val updatedDays = if (isSelected) {
-                                        if (schedule.activeDays.size > 1) schedule.activeDays - dayNum else schedule.activeDays
+                                    if (isCurrentlyActive) {
+                                        showFrozenDialog = true
                                     } else {
-                                        schedule.activeDays + dayNum
-                                    }
-                                    coroutineScope.launch {
-                                        preferencesRepository.updateSchedule(schedule.copy(activeDays = updatedDays))
+                                        val updatedDays = if (isSelected) {
+                                            if (schedule.activeDays.size > 1) schedule.activeDays - dayNum else schedule.activeDays
+                                        } else {
+                                            schedule.activeDays + dayNum
+                                        }
+                                        coroutineScope.launch {
+                                            preferencesRepository.updateSchedule(schedule.copy(activeDays = updatedDays))
+                                        }
                                     }
                                 }
                         ) {
@@ -313,8 +324,12 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                 Switch(
                     checked = schedule.strictMode,
                     onCheckedChange = { isChecked ->
-                        coroutineScope.launch {
-                            preferencesRepository.updateSchedule(schedule.copy(strictMode = isChecked))
+                        if (!isChecked && isCurrentlyActive) {
+                            showFrozenDialog = true
+                        } else {
+                            coroutineScope.launch {
+                                preferencesRepository.updateSchedule(schedule.copy(strictMode = isChecked))
+                            }
                         }
                     },
                     colors = SwitchDefaults.colors(
@@ -324,6 +339,36 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                 )
             }
         }
+    }
+
+    if (showFrozenDialog) {
+        AlertDialog(
+            onDismissRequest = { showFrozenDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = BlockedRose)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Schedule is Frozen", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Text(
+                    text = "A focus session is currently active until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}.\n\nTo ensure ironclad discipline, schedule hours and active days cannot be shortened or modified while locked.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    lineHeight = 22.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showFrozenDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                ) {
+                    Text("Understood")
+                }
+            },
+            containerColor = SurfaceDark
+        )
     }
 }
 
