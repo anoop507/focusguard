@@ -53,10 +53,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.model.BlockedApp
 import com.example.appblocker.data.repository.AppRepository
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.util.TimeScheduleValidator
 import com.example.appblocker.ui.theme.PrimaryIndigo
 import com.example.appblocker.ui.theme.SurfaceDark
 import com.example.appblocker.ui.theme.SurfaceElevated
