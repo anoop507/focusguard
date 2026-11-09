@@ -146,11 +146,6 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun updateSchedule(schedule: BlockSchedule): Boolean {
-        val currentSchedule = cachedSchedule.value
-        // If actively running in strict mode, disallow modifying schedule
-        if (currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
-            return false
-        }
         context.dataStore.edit { prefs ->
             prefs[KEY_START_HOUR] = schedule.startHour
             prefs[KEY_START_MINUTE] = schedule.startMinute

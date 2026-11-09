@@ -1,5 +1,6 @@
 package com.example.appblocker.ui.screens
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,7 +26,9 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
+import com.example.appblocker.ui.BlockOverlayActivity
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -245,6 +248,25 @@ fun HomeScreen(
                             checkedTrackColor = if (isCurrentlyActive) BlockedRose else PrimaryIndigo
                         )
                     )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Button(
+                    onClick = {
+                        val testIntent = Intent(context, BlockOverlayActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                            putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, "com.instagram.android")
+                        }
+                        context.startActivity(testIntent)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SurfaceElevated)
+                ) {
+                    Icon(imageVector = Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Preview / Test Block Screen Now", fontWeight = FontWeight.Medium, color = TextPrimary)
                 }
             }
         }

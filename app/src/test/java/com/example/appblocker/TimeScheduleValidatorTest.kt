@@ -127,4 +127,36 @@ class TimeScheduleValidatorTest {
         assertEquals("12:00 AM", TimeScheduleValidator.formatTime12Hour(0, 0))
         assertEquals("9:30 AM", TimeScheduleValidator.formatTime12Hour(9, 30))
     }
+
+    @Test
+    fun testOvernightSchedule_9PM_to_3PM_next_day() {
+        // Schedule: 21:00 to 15:00 next day
+        val schedule = BlockSchedule(
+            startHour = 21,
+            startMinute = 0,
+            endHour = 15,
+            endMinute = 0,
+            isEnabled = true
+        )
+
+        // Monday 2:02 PM (14:02) -> MUST be active (morning/afternoon portion before 3:00 PM)
+        val afternoonActive = LocalDateTime.of(2026, 11, 9, 14, 2, 30)
+        assertTrue("Monday 2:02 PM must be active for 9 PM -> 3 PM block",
+            TimeScheduleValidator.isScheduleActive(schedule, afternoonActive))
+
+        // Monday 2:59 PM (14:59) -> MUST be active
+        val rightBeforeEnd = LocalDateTime.of(2026, 11, 9, 14, 59, 0)
+        assertTrue("Monday 2:59 PM must be active",
+            TimeScheduleValidator.isScheduleActive(schedule, rightBeforeEnd))
+
+        // Monday 3:00 PM (15:00) -> Unlocked
+        val endExact = LocalDateTime.of(2026, 11, 9, 15, 0, 0)
+        assertFalse("Monday 3:00 PM exact must be unlocked",
+            TimeScheduleValidator.isScheduleActive(schedule, endExact))
+
+        // Monday 3:15 PM (15:15) -> Unlocked
+        val afterEnd = LocalDateTime.of(2026, 11, 9, 15, 15, 0)
+        assertFalse("Monday 3:15 PM must be unlocked",
+            TimeScheduleValidator.isScheduleActive(schedule, afterEnd))
+    }
 }

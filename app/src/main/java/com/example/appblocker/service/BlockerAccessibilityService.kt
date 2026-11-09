@@ -20,9 +20,9 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "BlockerService"
-        private const val DEBOUNCE_INTERVAL_MS = 250L
+        private const val DEBOUNCE_INTERVAL_MS = 300L
 
-        // System packages that should never be intercepted
+        // System packages and launchers
         private val SYSTEM_WHITELIST = setOf(
             "com.android.systemui",
             "com.google.android.apps.nexuslauncher",
@@ -65,60 +65,71 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        val info = serviceInfo ?: AccessibilityServiceInfo()
-        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-        info.notificationTimeout = 0
-        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        serviceInfo = info
-        Log.d(TAG, "BlockerAccessibilityService connected with zero latency configuration")
+        try {
+            val info = serviceInfo ?: AccessibilityServiceInfo()
+            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+            info.notificationTimeout = 20
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            serviceInfo = info
+            Log.d(TAG, "BlockerAccessibilityService connected successfully")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error configuring serviceInfo", e)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
-        // Extract target package name from either the event or the active window
-        val targetPackage = event.packageName?.toString()
-            ?: rootInActiveWindow?.packageName?.toString()
-            ?: return
+        try {
+            val targetPackage = event.packageName?.toString()
+                ?: rootInActiveWindow?.packageName?.toString()
+                ?: return
 
-        // Never intercept self or home launchers
-        if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage)) {
-            return
+            // If user is on home screen or in FocusGuard, clear last blocked package
+            // so reopening the blocked app is always caught immediately
+            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage)) {
+                lastBlockedPackage = null
+                return
+            }
+
+            val schedule = preferencesRepository.cachedSchedule.value
+            if (!TimeScheduleValidator.isScheduleActive(schedule)) {
+                return
+            }
+
+            val blockedPackages = preferencesRepository.cachedBlockedPackages.value
+            if (!blockedPackages.contains(targetPackage)) {
+                return
+            }
+
+            val now = System.currentTimeMillis()
+            if (targetPackage == lastBlockedPackage && (now - lastBlockedTime) < DEBOUNCE_INTERVAL_MS) {
+                return
+            }
+
+            lastBlockedTime = now
+            lastBlockedPackage = targetPackage
+            Log.w(TAG, "Enforcing block on: $targetPackage")
+
+            if (Settings.canDrawOverlays(this)) {
+                // Launch full screen overlay directly over the blocked app
+                val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                            Intent.FLAG_ACTIVITY_NO_ANIMATION
+                    putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
+                }
+                startActivity(overlayIntent)
+            } else {
+                // If overlay permission was not granted by user, fallback to home redirection
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in onAccessibilityEvent", e)
         }
-
-        val schedule = preferencesRepository.cachedSchedule.value
-        if (!TimeScheduleValidator.isScheduleActive(schedule)) {
-            return
-        }
-
-        val blockedPackages = preferencesRepository.cachedBlockedPackages.value
-        if (!blockedPackages.contains(targetPackage)) {
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        if (targetPackage == lastBlockedPackage && (now - lastBlockedTime) < DEBOUNCE_INTERVAL_MS) {
-            return
-        }
-
-        lastBlockedTime = now
-        lastBlockedPackage = targetPackage
-        Log.w(TAG, "Instantly blocking access to: $targetPackage")
-
-        // 1. Immediately launch full screen block overlay
-        val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION
-            putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
-        }
-        startActivity(overlayIntent)
-
-        // 2. Also command system to go home so the blocked app doesn't run underneath
-        performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
     override fun onInterrupt() {
