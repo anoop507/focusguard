@@ -402,6 +402,57 @@ fun HomeScreen(
             }
         }
 
+        // Diagnostic / Warning Banner if Device Admin is not granted
+        if (!isDeviceAdminActive) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = BlockedRose.copy(alpha = 0.12f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
+                            putExtra(
+                                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                                "Prevents FocusGuard from being uninstalled from the home screen launcher during active focus sessions."
+                            )
+                        }
+                        context.startActivity(intent)
+                    }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = BlockedRose,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Uninstall Lock Disabled",
+                            color = BlockedRose,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Tap here to activate Device Admin so the app cannot be uninstalled from your home screen.",
+                            color = TextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = BlockedRose
+                    )
+                }
+            }
+        }
+
         // Navigation Action Cards
         Text(
             text = "Controls & Content",

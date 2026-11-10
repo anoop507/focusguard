@@ -96,7 +96,9 @@ class BlockerAccessibilityService : AccessibilityService() {
         try {
             val info = serviceInfo ?: AccessibilityServiceInfo()
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                    AccessibilityEvent.TYPE_WINDOWS_CHANGED or
+                    AccessibilityEvent.TYPE_VIEW_CLICKED or
+                    AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
             info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             info.notificationTimeout = 0 // Instant delivery
             info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
@@ -129,49 +131,45 @@ class BlockerAccessibilityService : AccessibilityService() {
 
             val schedule = preferencesRepository.cachedSchedule.value
             val isScheduleActive = TimeScheduleValidator.isScheduleActive(schedule)
+            val isProtectionEnabled = preferencesRepository.cachedUninstallProtection.value
+            val isCurrentLauncher = isLauncher(targetPackage)
 
             // ANTI-UNINSTALL & TAMPER PROTECTION (Runs before whitelist checks!)
-            if (isScheduleActive && preferencesRepository.cachedUninstallProtection.value) {
-                val isInstaller = targetPackage.contains("packageinstaller", ignoreCase = true) ||
-                        targetPackage == "android" ||
-                        targetPackage.contains("installer", ignoreCase = true)
-                val isSettings = targetPackage == "com.android.settings"
+            if (isScheduleActive && isProtectionEnabled) {
+                val eventViewText = buildEventViewText(event)
+                val windowContent = getWindowContent(event)
 
-                if (isInstaller || isSettings || isLauncher(targetPackage)) {
-                    val windowContent = getWindowContent(event)
-                    val mentionsFocusGuard = windowContent.contains("FocusGuard", ignoreCase = true) ||
-                            windowContent.contains("appblocker", ignoreCase = true)
+                val tamperDecision = com.example.appblocker.util.TamperProtectionEngine.shouldBlockTamper(
+                    targetPackage = targetPackage,
+                    eventType = event.eventType,
+                    eventViewText = eventViewText,
+                    windowContent = windowContent,
+                    isLauncher = isCurrentLauncher,
+                    isScheduleActive = isScheduleActive,
+                    isProtectionEnabled = isProtectionEnabled
+                )
 
-                    val isTamper = if (isSettings) {
-                        mentionsFocusGuard
-                    } else {
-                        mentionsFocusGuard && (windowContent.contains("uninstall", ignoreCase = true) ||
-                                windowContent.contains("delete", ignoreCase = true) ||
-                                windowContent.contains("remove", ignoreCase = true))
-                    }
-
-                    if (isTamper) {
-                        Log.w(TAG, "Blocked tamper/uninstall attempt on FocusGuard")
-                        performGlobalAction(GLOBAL_ACTION_HOME)
-                        mainHandler.post {
-                            try {
-                                Toast.makeText(
-                                    applicationContext,
-                                    "🔒 FocusGuard: Uninstall & Settings modification locked during focus window.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } catch (e: Exception) {
-                                // Ignore
-                            }
+                if (tamperDecision.isBlocked) {
+                    Log.w(TAG, "Blocked tamper/uninstall attempt: ${tamperDecision.reason}")
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    mainHandler.post {
+                        try {
+                            Toast.makeText(
+                                applicationContext,
+                                "🔒 FocusGuard: Uninstall & Settings modification locked during focus window.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (e: Exception) {
+                            // Ignore
                         }
-                        return
                     }
+                    return
                 }
             }
 
             // If user is on home screen or in FocusGuard, clear last blocked package
             // so reopening the blocked app is always caught immediately
-            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage) || isLauncher(targetPackage)) {
+            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage) || isCurrentLauncher) {
                 lastBlockedPackage = null
                 return
             }
@@ -233,11 +231,28 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun buildEventViewText(event: AccessibilityEvent): String {
+        val sb = StringBuilder()
+        event.text?.forEach { sb.append(it).append(" ") }
+        event.contentDescription?.let { sb.append(it).append(" ") }
+        return sb.toString().trim()
+    }
+
     private fun getWindowContent(event: AccessibilityEvent): String {
         val sb = StringBuilder()
         event.text?.forEach { sb.append(it).append(" ") }
         event.contentDescription?.let { sb.append(it).append(" ") }
 
+        // 1. Inspect event.source
+        try {
+            event.source?.let { source ->
+                extractTextFromNode(source, sb, 0)
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+
+        // 2. Inspect rootInActiveWindow
         try {
             rootInActiveWindow?.let { root ->
                 extractTextFromNode(root, sb, 0)
@@ -245,15 +260,33 @@ class BlockerAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             // Ignore
         }
+
+        // 3. Inspect all active windows (dialogs, popups)
+        try {
+            windows?.forEach { window ->
+                window.root?.let { windowRoot ->
+                    extractTextFromNode(windowRoot, sb, 0)
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+
         return sb.toString()
     }
 
     private fun extractTextFromNode(node: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int) {
-        if (node == null || depth > 5) return
+        if (node == null || depth > 25) return
         node.text?.let { sb.append(it).append(" ") }
         node.contentDescription?.let { sb.append(it).append(" ") }
         for (i in 0 until node.childCount) {
-            extractTextFromNode(node.getChild(i), sb, depth + 1)
+            try {
+                node.getChild(i)?.let { child ->
+                    extractTextFromNode(child, sb, depth + 1)
+                }
+            } catch (e: Exception) {
+                // Ignore recycled node
+            }
         }
     }
 

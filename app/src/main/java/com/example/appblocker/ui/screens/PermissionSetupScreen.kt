@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,19 +58,31 @@ import com.example.appblocker.ui.theme.TextMuted
 import com.example.appblocker.ui.theme.TextPrimary
 import com.example.appblocker.ui.theme.TextSecondary
 
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import com.example.appblocker.service.FocusGuardDeviceAdminReceiver
+
 @Composable
 fun PermissionSetupScreen() {
     val context = LocalContext.current
     var isAccessibilityEnabled by remember { mutableStateOf(false) }
     var isOverlayEnabled by remember { mutableStateOf(false) }
+    var isDeviceAdminEnabled by remember { mutableStateOf(false) }
+
+    val dpm = remember { context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager }
+    val adminComponent = remember { ComponentName(context, FocusGuardDeviceAdminReceiver::class.java) }
 
     fun refreshPermissions() {
         isAccessibilityEnabled = BlockerAccessibilityService.isServiceEnabled(context)
         isOverlayEnabled = Settings.canDrawOverlays(context)
+        isDeviceAdminEnabled = dpm?.isAdminActive(adminComponent) == true
     }
 
     LaunchedEffect(Unit) {
-        refreshPermissions()
+        while (true) {
+            refreshPermissions()
+            kotlinx.coroutines.delay(1000L)
+        }
     }
 
     Column(
@@ -87,7 +100,7 @@ fun PermissionSetupScreen() {
         )
 
         Text(
-            text = "To reliably detect when Instagram or other apps are launched and show the blocking screen, Android requires the following two permissions:",
+            text = "To reliably block apps and prevent bypassing or uninstalling FocusGuard during your focus window, the following protections are required:",
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary
         )
@@ -95,7 +108,7 @@ fun PermissionSetupScreen() {
         // Permission Card 1: Accessibility Service
         PermissionCard(
             title = "Accessibility Service",
-            description = "Allows FocusGuard to detect in real-time when a blocked app is opened.",
+            description = "Allows FocusGuard to detect in real-time when a blocked app is opened and block launcher uninstall attempts.",
             isGranted = isAccessibilityEnabled,
             icon = Icons.Default.AccessibilityNew,
             onGrantClick = {
@@ -115,6 +128,24 @@ fun PermissionSetupScreen() {
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:${context.packageName}")
                 )
+                context.startActivity(intent)
+            }
+        )
+
+        // Permission Card 3: Device Admin (Anti-Uninstall Lock)
+        PermissionCard(
+            title = "Uninstall Lock (Device Administrator)",
+            description = "Enforces Android OS kernel protection so uninstallation is physically blocked by the system during your focus window.",
+            isGranted = isDeviceAdminEnabled,
+            icon = Icons.Default.Security,
+            onGrantClick = {
+                val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                    putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
+                    putExtra(
+                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "Prevents FocusGuard from being uninstalled from the home screen launcher or settings during active focus sessions."
+                    )
+                }
                 context.startActivity(intent)
             }
         )
