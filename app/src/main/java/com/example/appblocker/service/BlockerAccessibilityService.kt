@@ -127,27 +127,30 @@ class BlockerAccessibilityService : AccessibilityService() {
                 ?: rootInActiveWindow?.packageName?.toString()
                 ?: return
 
-            // If user is on home screen or in FocusGuard, clear last blocked package
-            // so reopening the blocked app is always caught immediately
-            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage) || isLauncher(targetPackage)) {
-                lastBlockedPackage = null
-                return
-            }
-
             val schedule = preferencesRepository.cachedSchedule.value
             val isScheduleActive = TimeScheduleValidator.isScheduleActive(schedule)
 
-            // ANTI-UNINSTALL & TAMPER PROTECTION (Method A)
+            // ANTI-UNINSTALL & TAMPER PROTECTION (Runs before whitelist checks!)
             if (isScheduleActive && preferencesRepository.cachedUninstallProtection.value) {
-                val isInstaller = targetPackage.contains("packageinstaller", ignoreCase = true)
+                val isInstaller = targetPackage.contains("packageinstaller", ignoreCase = true) ||
+                        targetPackage == "android" ||
+                        targetPackage.contains("installer", ignoreCase = true)
                 val isSettings = targetPackage == "com.android.settings"
 
-                if (isInstaller || isSettings) {
+                if (isInstaller || isSettings || isLauncher(targetPackage)) {
                     val windowContent = getWindowContent(event)
-                    val targetsFocusGuard = windowContent.contains("FocusGuard", ignoreCase = true) ||
+                    val mentionsFocusGuard = windowContent.contains("FocusGuard", ignoreCase = true) ||
                             windowContent.contains("appblocker", ignoreCase = true)
 
-                    if (targetsFocusGuard) {
+                    val isTamper = if (isSettings) {
+                        mentionsFocusGuard
+                    } else {
+                        mentionsFocusGuard && (windowContent.contains("uninstall", ignoreCase = true) ||
+                                windowContent.contains("delete", ignoreCase = true) ||
+                                windowContent.contains("remove", ignoreCase = true))
+                    }
+
+                    if (isTamper) {
                         Log.w(TAG, "Blocked tamper/uninstall attempt on FocusGuard")
                         performGlobalAction(GLOBAL_ACTION_HOME)
                         mainHandler.post {
@@ -164,6 +167,13 @@ class BlockerAccessibilityService : AccessibilityService() {
                         return
                     }
                 }
+            }
+
+            // If user is on home screen or in FocusGuard, clear last blocked package
+            // so reopening the blocked app is always caught immediately
+            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage) || isLauncher(targetPackage)) {
+                lastBlockedPackage = null
+                return
             }
 
             if (!isScheduleActive) {

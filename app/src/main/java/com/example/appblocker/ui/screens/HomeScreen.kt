@@ -1,5 +1,10 @@
 package com.example.appblocker.ui.screens
 
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import com.example.appblocker.service.FocusGuardDeviceAdminReceiver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,12 +90,17 @@ fun HomeScreen(
 
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var isAccessibilityReady by remember { mutableStateOf(false) }
+    var isDeviceAdminActive by remember { mutableStateOf(false) }
     var showStrictLockedDialog by remember { mutableStateOf(false) }
+
+    val dpm = remember { context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager }
+    val adminComponent = remember { ComponentName(context, FocusGuardDeviceAdminReceiver::class.java) }
 
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
             isAccessibilityReady = BlockerAccessibilityService.isServiceEnabled(context)
+            isDeviceAdminActive = dpm?.isAdminActive(adminComponent) == true
             delay(1500L)
         }
     }
@@ -255,60 +265,98 @@ fun HomeScreen(
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Security,
-                            contentDescription = null,
-                            tint = if (uninstallProtection) ActiveEmerald else TextMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Security,
+                                contentDescription = null,
+                                tint = if (uninstallProtection) ActiveEmerald else TextMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Uninstall & Tamper Lock",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = TextPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Uninstall & Tamper Lock",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = if (isCurrentlyActive && uninstallProtection)
+                                "🔒 Active: Cannot uninstall or modify in Settings until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}"
+                            else if (uninstallProtection)
+                                "Blocks uninstall attempts & Settings tampering while locked"
+                            else
+                                "Tamper protection disabled",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isCurrentlyActive && uninstallProtection) BlockedRose else if (uninstallProtection) TextSecondary else TextMuted,
+                            fontSize = 12.sp
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isCurrentlyActive && uninstallProtection)
-                            "🔒 Active: Cannot uninstall or modify in Settings until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}"
-                        else if (uninstallProtection)
-                            "Blocks uninstall attempts & Settings tampering while locked"
-                        else
-                            "Tamper protection disabled",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isCurrentlyActive && uninstallProtection) BlockedRose else if (uninstallProtection) TextSecondary else TextMuted,
-                        fontSize = 12.sp
+
+                    Switch(
+                        checked = uninstallProtection,
+                        onCheckedChange = { isChecked ->
+                            if (!isChecked && isCurrentlyActive) {
+                                showStrictLockedDialog = true
+                            } else {
+                                coroutineScope.launch {
+                                    preferencesRepository.setUninstallProtection(isChecked)
+                                }
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = if (isCurrentlyActive && uninstallProtection) BlockedRose else PrimaryIndigo
+                        )
                     )
                 }
 
-                Switch(
-                    checked = uninstallProtection,
-                    onCheckedChange = { isChecked ->
-                        if (!isChecked && isCurrentlyActive) {
-                            showStrictLockedDialog = true
-                        } else {
-                            coroutineScope.launch {
-                                preferencesRepository.setUninstallProtection(isChecked)
+                if (uninstallProtection && !isDeviceAdminActive) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
+                                putExtra(
+                                    DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                                    "Prevents FocusGuard from being uninstalled from the home screen launcher during active focus sessions."
+                                )
                             }
-                        }
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = if (isCurrentlyActive && uninstallProtection) BlockedRose else PrimaryIndigo
-                    )
-                )
+                            context.startActivity(intent)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Lock Launcher Uninstall (Device Admin)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else if (uninstallProtection && isDeviceAdminActive) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ActiveEmerald.copy(alpha = 0.12f), shape = RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "🛡️ System Device Admin: Active (OS blocks launcher uninstall)",
+                            color = ActiveEmerald,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
 
