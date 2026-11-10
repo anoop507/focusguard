@@ -81,6 +81,7 @@ fun HomeScreen(
     val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule(strictMode = true))
     val blockedPackages by preferencesRepository.blockedPackagesFlow.collectAsState(initial = PreferencesRepository.DEFAULT_BLOCKED_PACKAGES)
     val quotes by preferencesRepository.allQuotesFlow.collectAsState(initial = PreferencesRepository.DEFAULT_QUOTES)
+    val uninstallProtection by preferencesRepository.uninstallProtectionFlow.collectAsState(initial = true)
 
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var isAccessibilityReady by remember { mutableStateOf(false) }
@@ -245,6 +246,69 @@ fun HomeScreen(
                         )
                     )
                 }
+            }
+        }
+
+        // Uninstall & Tamper Protection Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Security,
+                            contentDescription = null,
+                            tint = if (uninstallProtection) ActiveEmerald else TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Uninstall & Tamper Lock",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (isCurrentlyActive && uninstallProtection)
+                            "🔒 Active: Cannot uninstall or modify in Settings until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}"
+                        else if (uninstallProtection)
+                            "Blocks uninstall attempts & Settings tampering while locked"
+                        else
+                            "Tamper protection disabled",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isCurrentlyActive && uninstallProtection) BlockedRose else if (uninstallProtection) TextSecondary else TextMuted,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Switch(
+                    checked = uninstallProtection,
+                    onCheckedChange = { isChecked ->
+                        if (!isChecked && isCurrentlyActive) {
+                            showStrictLockedDialog = true
+                        } else {
+                            coroutineScope.launch {
+                                preferencesRepository.setUninstallProtection(isChecked)
+                            }
+                        }
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = if (isCurrentlyActive && uninstallProtection) BlockedRose else PrimaryIndigo
+                    )
+                )
             }
         }
 

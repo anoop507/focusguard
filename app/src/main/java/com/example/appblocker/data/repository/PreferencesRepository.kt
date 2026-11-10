@@ -34,6 +34,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_ACTIVE_DAYS = stringSetPreferencesKey("active_days")
         private val KEY_STRICT_MODE = booleanPreferencesKey("strict_mode")
         private val KEY_CUSTOM_QUOTES = stringSetPreferencesKey("custom_quotes")
+        private val KEY_UNINSTALL_PROTECTION = booleanPreferencesKey("uninstall_protection")
 
         // Default apps to suggest blocking
         val DEFAULT_BLOCKED_PACKAGES = setOf(
@@ -98,6 +99,10 @@ class PreferencesRepository(private val context: Context) {
         (custom.toList() + DEFAULT_QUOTES).distinct()
     }
 
+    val uninstallProtectionFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_UNINSTALL_PROTECTION] ?: true
+    }
+
     // Hot state flow for low-latency queries from AccessibilityService
     val cachedSchedule: StateFlow<BlockSchedule> = scheduleFlow.stateIn(
         scope = applicationScope,
@@ -115,6 +120,12 @@ class PreferencesRepository(private val context: Context) {
         scope = applicationScope,
         started = SharingStarted.Eagerly,
         initialValue = DEFAULT_QUOTES
+    )
+
+    val cachedUninstallProtection: StateFlow<Boolean> = uninstallProtectionFlow.stateIn(
+        scope = applicationScope,
+        started = SharingStarted.Eagerly,
+        initialValue = true
     )
 
     suspend fun setBlockedPackages(packages: Set<String>) {
@@ -171,6 +182,18 @@ class PreferencesRepository(private val context: Context) {
         }
         context.dataStore.edit { prefs ->
             prefs[KEY_ENABLED] = enabled
+        }
+        return true
+    }
+
+    suspend fun setUninstallProtection(enabled: Boolean): Boolean {
+        val currentSchedule = cachedSchedule.value
+        // Non-bypassable strict enforcement during active window
+        if (!enabled && currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
+            return false
+        }
+        context.dataStore.edit { prefs ->
+            prefs[KEY_UNINSTALL_PROTECTION] = enabled
         }
         return true
     }

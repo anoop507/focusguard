@@ -12,6 +12,7 @@ import android.text.TextUtils
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.BlockOverlayActivity
@@ -23,6 +24,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastBlockedTime: Long = 0L
     private var lastBlockedPackage: String? = null
+    private var pendingOverlayRunnable: Runnable? = null
 
     companion object {
         private const val TAG = "BlockerService"
@@ -133,7 +135,38 @@ class BlockerAccessibilityService : AccessibilityService() {
             }
 
             val schedule = preferencesRepository.cachedSchedule.value
-            if (!TimeScheduleValidator.isScheduleActive(schedule)) {
+            val isScheduleActive = TimeScheduleValidator.isScheduleActive(schedule)
+
+            // ANTI-UNINSTALL & TAMPER PROTECTION (Method A)
+            if (isScheduleActive && preferencesRepository.cachedUninstallProtection.value) {
+                val isInstaller = targetPackage.contains("packageinstaller", ignoreCase = true)
+                val isSettings = targetPackage == "com.android.settings"
+
+                if (isInstaller || isSettings) {
+                    val windowContent = getWindowContent(event)
+                    val targetsFocusGuard = windowContent.contains("FocusGuard", ignoreCase = true) ||
+                            windowContent.contains("appblocker", ignoreCase = true)
+
+                    if (targetsFocusGuard) {
+                        Log.w(TAG, "Blocked tamper/uninstall attempt on FocusGuard")
+                        performGlobalAction(GLOBAL_ACTION_HOME)
+                        mainHandler.post {
+                            try {
+                                Toast.makeText(
+                                    applicationContext,
+                                    "🔒 FocusGuard: Uninstall & Settings modification locked during focus window.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } catch (e: Exception) {
+                                // Ignore
+                            }
+                        }
+                        return
+                    }
+                }
+            }
+
+            if (!isScheduleActive) {
                 return
             }
 
@@ -142,33 +175,34 @@ class BlockerAccessibilityService : AccessibilityService() {
                 return
             }
 
-            val now = System.currentTimeMillis()
-            if (targetPackage == lastBlockedPackage && (now - lastBlockedTime) < DEBOUNCE_INTERVAL_MS) {
-                return
-            }
-
-            lastBlockedTime = now
-            lastBlockedPackage = targetPackage
-            Log.w(TAG, "Enforcing block on: $targetPackage")
-
-            // 1. IMMEDIATELY kick the user out of the blocked app to Home Screen (unbreakable, zero-latency)
+            // HAMMER-PROOF ENFORCEMENT:
+            // Always immediately eject to Home Screen on EVERY single event!
+            // No debounce on ejection - even if row hammered 50 times in a row!
             performGlobalAction(GLOBAL_ACTION_HOME)
 
-            // 2. Show instant feedback toast
-            mainHandler.post {
-                try {
-                    Toast.makeText(
-                        applicationContext,
-                        "🔒 FocusGuard: App locked during focus window",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } catch (e: Exception) {
-                    // Ignore toast exception
+            val now = System.currentTimeMillis()
+            val isRapidHammer = (targetPackage == lastBlockedPackage && (now - lastBlockedTime) < DEBOUNCE_INTERVAL_MS)
+            lastBlockedTime = now
+            lastBlockedPackage = targetPackage
+
+            // Cancel any previously scheduled overlay launch to prevent collisions
+            pendingOverlayRunnable?.let { mainHandler.removeCallbacks(it) }
+
+            if (!isRapidHammer) {
+                mainHandler.post {
+                    try {
+                        Toast.makeText(
+                            applicationContext,
+                            "🔒 FocusGuard: App locked during focus window",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } catch (e: Exception) {
+                        // Ignore
+                    }
                 }
             }
 
-            // 3. Launch full screen mindfulness overlay over the home screen
-            mainHandler.postDelayed({
+            val overlayRunnable = Runnable {
                 try {
                     val overlayIntent = Intent(applicationContext, BlockOverlayActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -180,10 +214,36 @@ class BlockerAccessibilityService : AccessibilityService() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to launch BlockOverlayActivity", e)
                 }
-            }, 120L)
+            }
+            pendingOverlayRunnable = overlayRunnable
+            mainHandler.postDelayed(overlayRunnable, 100L)
 
         } catch (e: Exception) {
             Log.e(TAG, "Error in onAccessibilityEvent", e)
+        }
+    }
+
+    private fun getWindowContent(event: AccessibilityEvent): String {
+        val sb = StringBuilder()
+        event.text?.forEach { sb.append(it).append(" ") }
+        event.contentDescription?.let { sb.append(it).append(" ") }
+
+        try {
+            rootInActiveWindow?.let { root ->
+                extractTextFromNode(root, sb, 0)
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+        return sb.toString()
+    }
+
+    private fun extractTextFromNode(node: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int) {
+        if (node == null || depth > 5) return
+        node.text?.let { sb.append(it).append(" ") }
+        node.contentDescription?.let { sb.append(it).append(" ") }
+        for (i in 0 until node.childCount) {
+            extractTextFromNode(node.getChild(i), sb, depth + 1)
         }
     }
 
