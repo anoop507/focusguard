@@ -132,6 +132,52 @@ class TamperProtectionEngineTest {
             isProtectionEnabled = true
         )
         assertTrue("Attempting to deactivate Device Admin in Settings must be blocked", decision.isBlocked)
+        assertEquals("SETTINGS_DEACTIVATE_ADMIN", decision.reason)
+    }
+
+    @Test
+    fun testSettingsAllowOverlayPermission_IsNotBlocked() {
+        // User taps "Grant Permission" for Overlay inside FocusGuard, opening Display Over Other Apps
+        val decision = TamperProtectionEngine.shouldBlockTamper(
+            targetPackage = "com.android.settings",
+            eventType = TYPE_WINDOW_STATE_CHANGED,
+            eventViewText = "FocusGuard",
+            windowContent = "Display over other apps FocusGuard Allow display over other apps Permit drawing over other apps",
+            isLauncher = false,
+            isScheduleActive = true,
+            isProtectionEnabled = true
+        )
+        assertFalse("Granting Overlay permission in Settings must NOT be blocked", decision.isBlocked)
+    }
+
+    @Test
+    fun testSettingsAllowAccessibilityPermission_IsNotBlocked() {
+        // User taps "Grant Permission" for Accessibility inside FocusGuard
+        val decision = TamperProtectionEngine.shouldBlockTamper(
+            targetPackage = "com.android.settings",
+            eventType = TYPE_WINDOW_STATE_CHANGED,
+            eventViewText = "Accessibility",
+            windowContent = "Accessibility FocusGuard App Interceptor Use FocusGuard App Interceptor Shortcut",
+            isLauncher = false,
+            isScheduleActive = true,
+            isProtectionEnabled = true
+        )
+        assertFalse("Granting Accessibility permission in Settings must NOT be blocked", decision.isBlocked)
+    }
+
+    @Test
+    fun testPackageInstallerAppUpdate_IsNotBlocked() {
+        // User downloads an APK update for FocusGuard and opens it in Package Installer
+        val decision = TamperProtectionEngine.shouldBlockTamper(
+            targetPackage = "com.google.android.packageinstaller",
+            eventType = TYPE_WINDOW_STATE_CHANGED,
+            eventViewText = "FocusGuard",
+            windowContent = "FocusGuard Do you want to update this app? Update Cancel",
+            isLauncher = false,
+            isScheduleActive = true,
+            isProtectionEnabled = true
+        )
+        assertFalse("Updating FocusGuard via Package Installer must NOT be blocked", decision.isBlocked)
     }
 
     @Test

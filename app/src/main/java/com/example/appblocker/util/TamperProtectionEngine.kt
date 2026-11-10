@@ -89,35 +89,63 @@ object TamperProtectionEngine {
             }
         }
 
-        // 3. SETTINGS TAMPERING: If in Settings, block if viewing FocusGuard or Device Admin
+        // 3. SETTINGS: Distinguish legitimate permission granting from tampering!
         if (isSettingsPackage(targetPackage)) {
-            val isTamperSettings = targetsFocusGuard ||
-                    (lowerCombined.contains("device admin") && lowerCombined.contains("focusguard"))
-            if (isTamperSettings) {
-                return TamperDecision(
-                    isBlocked = true,
-                    reason = "SETTINGS_FOCUSGUARD_TAMPER"
-                )
+            if (targetsFocusGuard) {
+                val isPermissionSetup = lowerCombined.contains("display over other apps") ||
+                        lowerCombined.contains("appear on top") ||
+                        lowerCombined.contains("draw over other apps") ||
+                        lowerCombined.contains("allow display over other apps") ||
+                        lowerCombined.contains("accessibility") ||
+                        lowerCombined.contains("use focusguard") ||
+                        lowerCombined.contains("activate this device admin") ||
+                        lowerCombined.contains("unrestricted") ||
+                        lowerCombined.contains("battery")
+
+                val isDeactivateAdmin = lowerCombined.contains("deactivate")
+
+                val isAppInfoOrUninstall = lowerCombined.contains("uninstall") ||
+                        lowerCombined.contains("force stop") ||
+                        lowerCombined.contains("clear storage") ||
+                        lowerCombined.contains("clear data") ||
+                        lowerCombined.contains("clear cache") ||
+                        lowerCombined.contains("app info")
+
+                // If user is trying to deactivate Device Admin in Settings -> BLOCK!
+                if (isDeactivateAdmin) {
+                    return TamperDecision(
+                        isBlocked = true,
+                        reason = "SETTINGS_DEACTIVATE_ADMIN"
+                    )
+                }
+
+                // If user is on App Info or attempting uninstall/force stop -> BLOCK!
+                // But if they are purely on the overlay/accessibility permission grant page -> ALLOW!
+                if (isAppInfoOrUninstall && !isPermissionSetup) {
+                    return TamperDecision(
+                        isBlocked = true,
+                        reason = "SETTINGS_FOCUSGUARD_TAMPER"
+                    )
+                }
             }
         }
 
-        // 4. UNINSTALL / PACKAGE INSTALLER CONFIRMATION DIALOG:
-        // Handles com.google.android.permissioncontroller, com.android.packageinstaller, etc.
+        // 4. UNINSTALL / PACKAGE INSTALLER:
+        // ONLY block when it is an UNINSTALLATION prompt!
+        // Never block when the user is INSTALLING or UPDATING FocusGuard!
         if (isInstallerPackage(targetPackage)) {
             val isUninstallPrompt = lowerCombined.contains("uninstall") ||
                     lowerCombined.contains("delete") ||
+                    lowerCombined.contains("remove") ||
                     lowerCombined.contains("do you want to uninstall")
-            if (targetsFocusGuard && isUninstallPrompt) {
+            val strippedWithoutUninstall = lowerCombined.replace("uninstall", "")
+            val isUpdateOrInstall = strippedWithoutUninstall.contains("update") ||
+                    strippedWithoutUninstall.contains("install")
+
+            if (targetsFocusGuard && isUninstallPrompt && !isUpdateOrInstall) {
                 return TamperDecision(
                     isBlocked = true,
                     reason = "INSTALLER_UNINSTALL_DIALOG"
-                )
-            }
-            // If the uninstaller dialog shows FocusGuard as the title/subject
-            if (targetsFocusGuard) {
-                return TamperDecision(
-                    isBlocked = true,
-                    reason = "INSTALLER_FOCUSGUARD_TARGET"
                 )
             }
         }
