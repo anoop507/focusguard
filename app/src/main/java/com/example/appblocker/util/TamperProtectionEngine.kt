@@ -63,9 +63,7 @@ object TamperProtectionEngine {
         val targetsFocusGuard = isTargetFocusGuard(combinedContent)
         val lowerCombined = combinedContent.lowercase()
 
-        // 1. LAUNCHER LONG PRESS: If user long-presses FocusGuard icon on launcher,
-        // intercept immediately so the context menu (with Uninstall) never even appears!
-        // AccessibilityEvent.TYPE_VIEW_LONG_CLICKED = 0x00000002
+        // 1. LAUNCHER UNINSTALL / DRAG / LONG-PRESS ACTIONS:
         if (isLauncher && eventType == 0x00000002) {
             if (isTargetFocusGuard(eventViewText) || targetsFocusGuard) {
                 return TamperDecision(
@@ -75,9 +73,7 @@ object TamperProtectionEngine {
             }
         }
 
-        // 2. LAUNCHER UNINSTALL CLICK: If user taps "Uninstall" or "Remove" on launcher
-        // AccessibilityEvent.TYPE_VIEW_CLICKED = 0x00000001
-        if (isLauncher && eventType == 0x00000001) {
+        if (isLauncher) {
             val isUninstallAction = lowerCombined.contains("uninstall") ||
                     lowerCombined.contains("delete") ||
                     lowerCombined.contains("remove")
@@ -89,39 +85,33 @@ object TamperProtectionEngine {
             }
         }
 
-        // 3. SETTINGS: Distinguish legitimate permission granting from tampering!
+        // 2. SETTINGS PROTECTION:
+        // When FocusGuard is mentioned in Settings during an active strict window:
+        // ONLY allow legitimate permission granting flows (Overlay, Accessibility, initial Admin activation).
+        // BLOCK all other screens (Device Admin list, Deactivate dialogs, App Info, Force Stop, Clear Data).
         if (isSettingsPackage(targetPackage)) {
             if (targetsFocusGuard) {
+                // Legitimate permission granting flows:
                 val isPermissionSetup = lowerCombined.contains("display over other apps") ||
                         lowerCombined.contains("appear on top") ||
                         lowerCombined.contains("draw over other apps") ||
                         lowerCombined.contains("allow display over other apps") ||
                         lowerCombined.contains("accessibility") ||
                         lowerCombined.contains("use focusguard") ||
-                        lowerCombined.contains("activate this device admin") ||
-                        lowerCombined.contains("unrestricted") ||
-                        lowerCombined.contains("battery")
+                        (lowerCombined.contains("activate this device admin app") && !lowerCombined.contains("deactivate"))
 
-                val isDeactivateAdmin = lowerCombined.contains("deactivate")
-
-                val isAppInfoOrUninstall = lowerCombined.contains("uninstall") ||
+                // Explicit tamper keywords:
+                val isExplicitTamper = lowerCombined.contains("deactivate") ||
+                        lowerCombined.contains("uninstall") ||
                         lowerCombined.contains("force stop") ||
                         lowerCombined.contains("clear storage") ||
                         lowerCombined.contains("clear data") ||
                         lowerCombined.contains("clear cache") ||
-                        lowerCombined.contains("app info")
+                        lowerCombined.contains("disable this device admin") ||
+                        (lowerCombined.contains("device admin") && (lowerCombined.contains("disable") || lowerCombined.contains("turn off") || lowerCombined.contains("remove")))
 
-                // If user is trying to deactivate Device Admin in Settings -> BLOCK!
-                if (isDeactivateAdmin) {
-                    return TamperDecision(
-                        isBlocked = true,
-                        reason = "SETTINGS_DEACTIVATE_ADMIN"
-                    )
-                }
-
-                // If user is on App Info or attempting uninstall/force stop -> BLOCK!
-                // But if they are purely on the overlay/accessibility permission grant page -> ALLOW!
-                if (isAppInfoOrUninstall && !isPermissionSetup) {
+                // If explicit tamper OR NOT a legitimate permission setup screen -> BLOCK!
+                if (isExplicitTamper || !isPermissionSetup) {
                     return TamperDecision(
                         isBlocked = true,
                         reason = "SETTINGS_FOCUSGUARD_TAMPER"
@@ -130,7 +120,7 @@ object TamperProtectionEngine {
             }
         }
 
-        // 4. UNINSTALL / PACKAGE INSTALLER:
+        // 3. UNINSTALL / PACKAGE INSTALLER:
         // ONLY block when it is an UNINSTALLATION prompt!
         // Never block when the user is INSTALLING or UPDATING FocusGuard!
         if (isInstallerPackage(targetPackage)) {
@@ -150,7 +140,7 @@ object TamperProtectionEngine {
             }
         }
 
-        // 5. GOOGLE PLAY STORE: If user navigates to FocusGuard on Google Play Store
+        // 4. GOOGLE PLAY STORE: If user navigates to FocusGuard on Google Play Store
         if (isPlayStorePackage(targetPackage)) {
             if (targetsFocusGuard && lowerCombined.contains("uninstall")) {
                 return TamperDecision(

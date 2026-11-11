@@ -132,7 +132,55 @@ class TamperProtectionEngineTest {
             isProtectionEnabled = true
         )
         assertTrue("Attempting to deactivate Device Admin in Settings must be blocked", decision.isBlocked)
-        assertEquals("SETTINGS_DEACTIVATE_ADMIN", decision.reason)
+        assertEquals("SETTINGS_FOCUSGUARD_TAMPER", decision.reason)
+    }
+
+    @Test
+    fun testSettingsDeviceAdminList_IsBlocked() {
+        // User opens Device admin apps list in Settings where FocusGuard has a toggle/switch
+        val decision = TamperProtectionEngine.shouldBlockTamper(
+            targetPackage = "com.android.settings",
+            eventType = TYPE_WINDOW_STATE_CHANGED,
+            eventViewText = "Device admin apps",
+            windowContent = "Device admin apps FocusGuard Active Find My Device",
+            isLauncher = false,
+            isScheduleActive = true,
+            isProtectionEnabled = true
+        )
+        assertTrue("Viewing FocusGuard in Device Admin apps list must be blocked", decision.isBlocked)
+        assertEquals("SETTINGS_FOCUSGUARD_TAMPER", decision.reason)
+    }
+
+    @Test
+    fun testSettingsDeviceAdminDisableDialog_IsBlocked() {
+        // User taps FocusGuard in Device Admin and gets a dialog saying "Disable"
+        val decision = TamperProtectionEngine.shouldBlockTamper(
+            targetPackage = "com.android.settings",
+            eventType = TYPE_WINDOW_STATE_CHANGED,
+            eventViewText = "",
+            windowContent = "FocusGuard Disable this device admin app? Cancel Disable",
+            isLauncher = false,
+            isScheduleActive = true,
+            isProtectionEnabled = true
+        )
+        assertTrue("Disabling Device Admin must be blocked", decision.isBlocked)
+        assertEquals("SETTINGS_FOCUSGUARD_TAMPER", decision.reason)
+    }
+
+    @Test
+    fun testSettingsDeviceAdminTurnOff_IsBlocked() {
+        // OEM phone showing "Turn off" for device admin
+        val decision = TamperProtectionEngine.shouldBlockTamper(
+            targetPackage = "com.android.settings",
+            eventType = TYPE_WINDOW_STATE_CHANGED,
+            eventViewText = "",
+            windowContent = "Device admin FocusGuard Turn off Cancel",
+            isLauncher = false,
+            isScheduleActive = true,
+            isProtectionEnabled = true
+        )
+        assertTrue("Turning off Device Admin must be blocked", decision.isBlocked)
+        assertEquals("SETTINGS_FOCUSGUARD_TAMPER", decision.reason)
     }
 
     @Test

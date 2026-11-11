@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.BlockOverlayActivity
+import com.example.appblocker.util.TamperProtectionEngine
 import com.example.appblocker.util.TimeScheduleValidator
 
 class BlockerAccessibilityService : AccessibilityService() {
@@ -96,9 +97,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         try {
             val info = serviceInfo ?: AccessibilityServiceInfo()
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOWS_CHANGED or
-                    AccessibilityEvent.TYPE_VIEW_CLICKED or
-                    AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
             info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             info.notificationTimeout = 0 // Instant delivery
             info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
@@ -131,15 +130,38 @@ class BlockerAccessibilityService : AccessibilityService() {
 
             val schedule = preferencesRepository.cachedSchedule.value
             val isScheduleActive = TimeScheduleValidator.isScheduleActive(schedule)
-            val isProtectionEnabled = preferencesRepository.cachedUninstallProtection.value
-            val isCurrentLauncher = isLauncher(targetPackage)
 
-            // ANTI-UNINSTALL & TAMPER PROTECTION (Runs before whitelist checks!)
-            if (isScheduleActive && isProtectionEnabled) {
+            // 1. FAST-PATH: INSTANT ZERO-LATENCY REDIRECTION FOR RESTRICTED APPS
+            // Zero Binder IPC overhead, 0ms latency, zero ANR risk!
+            if (isScheduleActive) {
+                val blockedPackages = preferencesRepository.cachedBlockedPackages.value
+                if (blockedPackages.contains(targetPackage)) {
+                    // Always immediately eject to Home Screen on EVERY event
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    handleBlockedAppOverlay(targetPackage)
+                    return
+                }
+            }
+
+            // 2. WHITELIST / SYSTEMUI / FOCUSGUARD ITSELF / HOME SCREEN
+            val isCurrentLauncher = isLauncher(targetPackage)
+            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage) || isCurrentLauncher) {
+                lastBlockedPackage = null
+                // If it's a launcher, don't return immediately if uninstall action might be happening,
+                // but for normal home screen usage return to keep UI smooth.
+            }
+
+            // 3. ANTI-UNINSTALL & TAMPER PROTECTION (Settings, Installer, Play Store, Launcher)
+            val isProtectionEnabled = preferencesRepository.cachedUninstallProtection.value
+            val isSettings = TamperProtectionEngine.isSettingsPackage(targetPackage)
+            val isInstaller = TamperProtectionEngine.isInstallerPackage(targetPackage)
+            val isPlayStore = TamperProtectionEngine.isPlayStorePackage(targetPackage)
+
+            if (isScheduleActive && isProtectionEnabled && (isSettings || isInstaller || isPlayStore || isCurrentLauncher)) {
                 val eventViewText = buildEventViewText(event)
                 val windowContent = getWindowContent(event)
 
-                val tamperDecision = com.example.appblocker.util.TamperProtectionEngine.shouldBlockTamper(
+                val tamperDecision = TamperProtectionEngine.shouldBlockTamper(
                     targetPackage = targetPackage,
                     eventType = event.eventType,
                     eventViewText = eventViewText,
@@ -150,13 +172,13 @@ class BlockerAccessibilityService : AccessibilityService() {
                 )
 
                 if (tamperDecision.isBlocked) {
-                    Log.w(TAG, "Blocked tamper/uninstall attempt: ${tamperDecision.reason}")
+                    Log.w(TAG, "Blocked tamper attempt: ${tamperDecision.reason}")
                     performGlobalAction(GLOBAL_ACTION_HOME)
                     mainHandler.post {
                         try {
                             Toast.makeText(
                                 applicationContext,
-                                "🔒 FocusGuard: Uninstall & Settings modification locked during focus window.",
+                                "🔒 FocusGuard: Settings modifications and uninstallation are locked.",
                                 Toast.LENGTH_SHORT
                             ).show()
                         } catch (e: Exception) {
@@ -167,68 +189,49 @@ class BlockerAccessibilityService : AccessibilityService() {
                 }
             }
 
-            // If user is on home screen or in FocusGuard, clear last blocked package
-            // so reopening the blocked app is always caught immediately
-            if (targetPackage == packageName || SYSTEM_WHITELIST.contains(targetPackage) || isCurrentLauncher) {
-                lastBlockedPackage = null
-                return
-            }
-
-            if (!isScheduleActive) {
-                return
-            }
-
-            val blockedPackages = preferencesRepository.cachedBlockedPackages.value
-            if (!blockedPackages.contains(targetPackage)) {
-                return
-            }
-
-            // HAMMER-PROOF ENFORCEMENT:
-            // Always immediately eject to Home Screen on EVERY single event!
-            // No debounce on ejection - even if row hammered 50 times in a row!
-            performGlobalAction(GLOBAL_ACTION_HOME)
-
-            val now = System.currentTimeMillis()
-            val isRapidHammer = (targetPackage == lastBlockedPackage && (now - lastBlockedTime) < DEBOUNCE_INTERVAL_MS)
-            lastBlockedTime = now
-            lastBlockedPackage = targetPackage
-
-            // Cancel any previously scheduled overlay launch to prevent collisions
-            pendingOverlayRunnable?.let { mainHandler.removeCallbacks(it) }
-
-            if (!isRapidHammer) {
-                mainHandler.post {
-                    try {
-                        Toast.makeText(
-                            applicationContext,
-                            "🔒 FocusGuard: App locked during focus window",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } catch (e: Exception) {
-                        // Ignore
-                    }
-                }
-            }
-
-            val overlayRunnable = Runnable {
-                try {
-                    val overlayIntent = Intent(applicationContext, BlockOverlayActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
-                    }
-                    startActivity(overlayIntent)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to launch BlockOverlayActivity", e)
-                }
-            }
-            pendingOverlayRunnable = overlayRunnable
-            mainHandler.postDelayed(overlayRunnable, 100L)
-
         } catch (e: Exception) {
             Log.e(TAG, "Error in onAccessibilityEvent", e)
         }
+    }
+
+    private fun handleBlockedAppOverlay(targetPackage: String) {
+        val now = System.currentTimeMillis()
+        val isRapidHammer = (targetPackage == lastBlockedPackage && (now - lastBlockedTime) < DEBOUNCE_INTERVAL_MS)
+        lastBlockedTime = now
+        lastBlockedPackage = targetPackage
+
+        // Cancel any previously scheduled overlay launch to prevent collisions
+        pendingOverlayRunnable?.let { mainHandler.removeCallbacks(it) }
+
+        if (!isRapidHammer) {
+            mainHandler.post {
+                try {
+                    Toast.makeText(
+                        applicationContext,
+                        "🔒 FocusGuard: App locked during focus window",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } catch (e: Exception) {
+                    // Ignore
+                }
+            }
+        }
+
+        val overlayRunnable = Runnable {
+            try {
+                val overlayIntent = Intent(applicationContext, BlockOverlayActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
+                }
+                startActivity(overlayIntent)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to launch BlockOverlayActivity", e)
+            }
+        }
+        pendingOverlayRunnable = overlayRunnable
+        mainHandler.postDelayed(overlayRunnable, 100L)
     }
 
     private fun buildEventViewText(event: AccessibilityEvent): String {
@@ -243,51 +246,38 @@ class BlockerAccessibilityService : AccessibilityService() {
         event.text?.forEach { sb.append(it).append(" ") }
         event.contentDescription?.let { sb.append(it).append(" ") }
 
-        // 1. Inspect event.source
-        try {
-            event.source?.let { source ->
-                extractTextFromNode(source, sb, 0)
-            }
-        } catch (e: Exception) {
-            // Ignore
-        }
+        var count = 0
+        val maxNodes = 40
 
-        // 2. Inspect rootInActiveWindow
-        try {
-            rootInActiveWindow?.let { root ->
-                extractTextFromNode(root, sb, 0)
-            }
-        } catch (e: Exception) {
-            // Ignore
-        }
-
-        // 3. Inspect all active windows (dialogs, popups)
-        try {
-            windows?.forEach { window ->
-                window.root?.let { windowRoot ->
-                    extractTextFromNode(windowRoot, sb, 0)
+        fun extract(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 8 || count >= maxNodes) return
+            count++
+            node.text?.let { sb.append(it).append(" ") }
+            node.contentDescription?.let { sb.append(it).append(" ") }
+            val childCount = node.childCount
+            for (i in 0 until childCount) {
+                if (count >= maxNodes) break
+                try {
+                    val child = node.getChild(i)
+                    if (child != null) {
+                        extract(child, depth + 1)
+                    }
+                } catch (e: Exception) {
+                    // Ignore
                 }
+            }
+        }
+
+        try {
+            val root = rootInActiveWindow ?: event.source
+            if (root != null) {
+                extract(root, 0)
             }
         } catch (e: Exception) {
             // Ignore
         }
 
         return sb.toString()
-    }
-
-    private fun extractTextFromNode(node: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int) {
-        if (node == null || depth > 25) return
-        node.text?.let { sb.append(it).append(" ") }
-        node.contentDescription?.let { sb.append(it).append(" ") }
-        for (i in 0 until node.childCount) {
-            try {
-                node.getChild(i)?.let { child ->
-                    extractTextFromNode(child, sb, depth + 1)
-                }
-            } catch (e: Exception) {
-                // Ignore recycled node
-            }
-        }
     }
 
     override fun onInterrupt() {
