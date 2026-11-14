@@ -96,11 +96,10 @@ class BlockerAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         try {
             val info = serviceInfo ?: AccessibilityServiceInfo()
-            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             info.notificationTimeout = 0 // Instant delivery
-            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            info.flags = AccessibilityServiceInfo.DEFAULT
             serviceInfo = info
             Log.d(TAG, "BlockerAccessibilityService connected successfully")
         } catch (e: Exception) {
@@ -124,9 +123,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (event == null) return
 
         try {
-            val targetPackage = event.packageName?.toString()
-                ?: rootInActiveWindow?.packageName?.toString()
-                ?: return
+            val targetPackage = event.packageName?.toString() ?: return
 
             val schedule = preferencesRepository.cachedSchedule.value
             val isScheduleActive = TimeScheduleValidator.isScheduleActive(schedule)

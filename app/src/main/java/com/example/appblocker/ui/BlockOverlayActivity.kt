@@ -48,12 +48,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -122,6 +126,16 @@ class BlockOverlayActivity : ComponentActivity() {
         finish()
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        finish()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        finish()
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         navigateHome()
@@ -147,11 +161,14 @@ fun BlockOverlayContent(
         }
     }
 
-    // Refresh time remaining periodically
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(5000L)
-            currentTime = LocalDateTime.now()
+    // Refresh time remaining periodically only while resumed in foreground
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(10_000L)
+                currentTime = LocalDateTime.now()
+            }
         }
     }
 
@@ -188,7 +205,10 @@ fun BlockOverlayContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(100.dp)
-                    .scale(breathScale)
+                    .graphicsLayer {
+                        scaleX = breathScale
+                        scaleY = breathScale
+                    }
                     .background(PrimaryIndigo.copy(alpha = 0.15f), shape = CircleShape)
             ) {
                 Box(
