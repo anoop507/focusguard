@@ -64,7 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.PreferencesRepository
-import com.example.appblocker.service.BlockerAccessibilityService
+import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
 import com.example.appblocker.ui.theme.PrimaryIndigo
@@ -94,7 +94,7 @@ fun HomeScreen(
     val uninstallProtection by preferencesRepository.uninstallProtectionFlow.collectAsState(initial = true)
 
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
-    var isAccessibilityReady by remember { mutableStateOf(false) }
+    var isUsageAccessReady by remember { mutableStateOf(false) }
     var isDeviceAdminActive by remember { mutableStateOf(false) }
     var showStrictLockedDialog by remember { mutableStateOf(false) }
 
@@ -107,7 +107,10 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 currentTime = LocalDateTime.now()
-                isAccessibilityReady = BlockerAccessibilityService.isServiceEnabled(context)
+                isUsageAccessReady = BlockerMonitorService.hasUsageStatsPermission(context)
+                if (isUsageAccessReady) {
+                    BlockerMonitorService.startIfPermitted(context)
+                }
                 isDeviceAdminActive = dpm?.isAdminActive(adminComponent) == true
             }
         }
@@ -381,8 +384,8 @@ fun HomeScreen(
             }
         }
 
-        // Diagnostic / Warning Banner if Accessibility is not granted
-        if (!isAccessibilityReady) {
+        // Diagnostic / Warning Banner if Usage Access is not granted
+        if (!isUsageAccessReady) {
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = BlockedRose.copy(alpha = 0.12f)),
@@ -403,13 +406,13 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Accessibility Service Disabled",
+                            text = "Usage Access Required",
                             color = BlockedRose,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
                         Text(
-                            text = "Tap here to enable it in Settings so apps can be blocked.",
+                            text = "Tap here to grant Usage Access so selected apps can be blocked without affecting payment apps.",
                             color = TextSecondary,
                             fontSize = 13.sp
                         )
@@ -506,9 +509,9 @@ fun HomeScreen(
 
         NavActionCard(
             title = "Permissions & Setup",
-            subtitle = if (isAccessibilityReady) "Active & protecting" else "Action needed",
+            subtitle = if (isUsageAccessReady) "Active & protecting" else "Action needed",
             icon = Icons.Default.Security,
-            iconTint = if (isAccessibilityReady) ActiveEmerald else BlockedRose,
+            iconTint = if (isUsageAccessReady) ActiveEmerald else BlockedRose,
             onClick = onNavigateToPermissions
         )
     }

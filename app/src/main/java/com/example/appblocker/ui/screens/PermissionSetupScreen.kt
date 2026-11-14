@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Security
@@ -53,7 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.appblocker.service.BlockerAccessibilityService
+import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
 import com.example.appblocker.ui.theme.PrimaryIndigo
@@ -69,7 +69,7 @@ import com.example.appblocker.service.FocusGuardDeviceAdminReceiver
 @Composable
 fun PermissionSetupScreen() {
     val context = LocalContext.current
-    var isAccessibilityEnabled by remember { mutableStateOf(false) }
+    var isUsageAccessEnabled by remember { mutableStateOf(false) }
     var isOverlayEnabled by remember { mutableStateOf(false) }
     var isDeviceAdminEnabled by remember { mutableStateOf(false) }
 
@@ -77,7 +77,10 @@ fun PermissionSetupScreen() {
     val adminComponent = remember { ComponentName(context, FocusGuardDeviceAdminReceiver::class.java) }
 
     fun refreshPermissions() {
-        isAccessibilityEnabled = BlockerAccessibilityService.isServiceEnabled(context)
+        isUsageAccessEnabled = BlockerMonitorService.hasUsageStatsPermission(context)
+        if (isUsageAccessEnabled) {
+            BlockerMonitorService.startIfPermitted(context)
+        }
         isOverlayEnabled = Settings.canDrawOverlays(context)
         isDeviceAdminEnabled = dpm?.isAdminActive(adminComponent) == true
     }
@@ -116,15 +119,21 @@ fun PermissionSetupScreen() {
             color = TextSecondary
         )
 
-        // Permission Card 1: Accessibility Service
+        // Permission Card 1: Usage Access (Payment-Safe App Detection)
         PermissionCard(
-            title = "Accessibility Service",
-            description = "Allows FocusGuard to detect in real-time when a blocked app is opened and block launcher uninstall attempts.",
-            isGranted = isAccessibilityEnabled,
-            icon = Icons.Default.AccessibilityNew,
+            title = "Usage Access",
+            description = "Allows FocusGuard to detect when selected apps are opened without using Accessibility permissions, keeping Google Pay and banking apps unaffected.",
+            isGranted = isUsageAccessEnabled,
+            icon = Icons.Default.QueryStats,
             onGrantClick = {
-                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                context.startActivity(intent)
+                val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                try {
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                }
             }
         )
 

@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.appblocker.data.repository.PreferencesRepository
+import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.screens.AppSelectionScreen
 import com.example.appblocker.ui.screens.HomeScreen
 import com.example.appblocker.ui.screens.PermissionSetupScreen
@@ -52,12 +53,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         preferencesRepository = PreferencesRepository.getInstance(applicationContext)
+        BlockerMonitorService.startIfPermitted(applicationContext)
 
         setContent {
             AppBlockerTheme {
                 MainAppScaffold(preferencesRepository)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        BlockerMonitorService.startIfPermitted(applicationContext)
     }
 }
 

@@ -1,0 +1,352 @@
+package com.example.appblocker.service
+
+import android.app.AppOpsManager
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.Process
+import android.util.Log
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.example.appblocker.R
+import com.example.appblocker.data.model.BlockSchedule
+import com.example.appblocker.data.repository.PreferencesRepository
+import com.example.appblocker.ui.BlockOverlayActivity
+import com.example.appblocker.ui.MainActivity
+import com.example.appblocker.util.ActiveConfigManager
+import com.example.appblocker.util.TamperProtectionEngine
+import com.example.appblocker.util.TimeScheduleValidator
+
+/**
+ * Lightweight Foreground Service running in `:interceptor` that monitors foreground app
+ * launches via UsageStatsManager. Uses zero Accessibility permissions so payment apps
+ * like Google Pay, PhonePe, Paytm, and banking apps are completely unaffected.
+ */
+class BlockerMonitorService : Service() {
+
+    private var activeConfig: ActiveConfigManager.Config = ActiveConfigManager.Config(
+        blockedPackages = PreferencesRepository.DEFAULT_BLOCKED_PACKAGES,
+        schedule = BlockSchedule(strictMode = true),
+        uninstallProtection = true,
+        quotes = PreferencesRepository.DEFAULT_QUOTES
+    )
+
+    private lateinit var usageStatsManager: UsageStatsManager
+    private lateinit var powerManager: PowerManager
+    private lateinit var keyguardManager: KeyguardManager
+
+    private lateinit var workerThread: HandlerThread
+    private lateinit var workerHandler: Handler
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var lastEventQueryTime: Long = 0L
+    private var currentForegroundPackage: String? = null
+    private var currentForegroundClass: String? = null
+    private var lastBlockActionTime: Long = 0L
+    private var lastBlockedPackage: String? = null
+    private var isPollingActive = false
+
+    companion object {
+        private const val TAG = "BlockerMonitorService"
+        private const val CHANNEL_ID = "focusguard_monitor_channel"
+        private const val NOTIFICATION_ID = 1001
+        private const val POLL_INTERVAL_MS = 350L
+        private const val BLOCK_COOLDOWN_MS = 650L
+
+        // Payment and critical system packages that must never be interfered with
+        private val ESSENTIAL_SAFE_PACKAGES = setOf(
+            "com.google.android.apps.nbu.paisa.user", // Google Pay
+            "com.google.android.apps.nbu.paisa.merchant",
+            "com.phonepe.app",
+            "net.one97.paytm",
+            "in.org.npci.upiapp",
+            "com.android.systemui",
+            "com.android.dialer",
+            "com.google.android.dialer"
+        )
+
+        fun hasUsageStatsPermission(context: Context): Boolean {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            }
+            return mode == AppOpsManager.MODE_ALLOWED
+        }
+
+        fun startIfPermitted(context: Context) {
+            if (!hasUsageStatsPermission(context)) return
+            try {
+                val intent = Intent(context, BlockerMonitorService::class.java)
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start BlockerMonitorService", e)
+            }
+        }
+    }
+
+    private val systemReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                ActiveConfigManager.ACTION_CONFIG_CHANGED -> loadConfig()
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> scheduleNextPoll(0L)
+                Intent.ACTION_SCREEN_OFF -> stopPolling()
+            }
+        }
+    }
+
+    private val pollRunnable = Runnable {
+        if (!isPollingActive) return@Runnable
+        try {
+            checkForegroundApp()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking foreground app", e)
+        }
+        if (powerManager.isInteractive) {
+            scheduleNextPoll(POLL_INTERVAL_MS)
+        } else {
+            isPollingActive = false
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+
+        workerThread = HandlerThread("FocusGuardMonitorThread").apply { start() }
+        workerHandler = Handler(workerThread.looper)
+        lastEventQueryTime = System.currentTimeMillis() - 5000L
+
+        loadConfig()
+        createNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildNotification())
+
+        val filter = IntentFilter().apply {
+            addAction(ActiveConfigManager.ACTION_CONFIG_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            systemReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        if (powerManager.isInteractive) {
+            scheduleNextPoll(0L)
+        }
+        Log.d(TAG, "BlockerMonitorService created in process ${Process.myPid()}")
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        loadConfig()
+        if (powerManager.isInteractive && !isPollingActive) {
+            scheduleNextPoll(0L)
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        super.onDestroy()
+        stopPolling()
+        try {
+            unregisterReceiver(systemReceiver)
+        } catch (_: Exception) {
+        }
+        workerThread.quitSafely()
+        Log.d(TAG, "BlockerMonitorService destroyed")
+    }
+
+    private fun loadConfig() {
+        try {
+            activeConfig = ActiveConfigManager.readConfig(this)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error loading active config", e)
+        }
+    }
+
+    private fun scheduleNextPoll(delayMs: Long) {
+        isPollingActive = true
+        workerHandler.removeCallbacks(pollRunnable)
+        workerHandler.postDelayed(pollRunnable, delayMs)
+    }
+
+    private fun stopPolling() {
+        isPollingActive = false
+        workerHandler.removeCallbacks(pollRunnable)
+    }
+
+    private fun checkForegroundApp() {
+        if (!hasUsageStatsPermission(this)) return
+        if (!powerManager.isInteractive || keyguardManager.isKeyguardLocked) return
+
+        val now = System.currentTimeMillis()
+        val queryStart = minOf(lastEventQueryTime, now - 2000L).coerceAtLeast(now - 60_000L)
+        val events = usageStatsManager.queryEvents(queryStart, now)
+        val event = UsageEvents.Event()
+
+        var latestResumedTimestamp = lastEventQueryTime
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            @Suppress("DEPRECATION")
+            val isResumed = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            if (isResumed && event.timeStamp >= latestResumedTimestamp) {
+                latestResumedTimestamp = event.timeStamp
+                currentForegroundPackage = event.packageName
+                currentForegroundClass = event.className
+            }
+        }
+        if (latestResumedTimestamp > lastEventQueryTime) {
+            lastEventQueryTime = latestResumedTimestamp + 1L
+        }
+
+        val targetPackage = currentForegroundPackage ?: return
+        val targetClass = currentForegroundClass ?: ""
+
+        if (targetPackage == packageName || ESSENTIAL_SAFE_PACKAGES.contains(targetPackage)) {
+            return
+        }
+
+        val isScheduleActive = TimeScheduleValidator.isScheduleActive(activeConfig.schedule)
+        if (!isScheduleActive) return
+
+        // 1. Selected blocked apps
+        if (activeConfig.blockedPackages.contains(targetPackage)) {
+            if (targetPackage == lastBlockedPackage && (now - lastBlockActionTime) < BLOCK_COOLDOWN_MS) {
+                return
+            }
+            lastBlockedPackage = targetPackage
+            lastBlockActionTime = now
+            enforceBlockOverlay(targetPackage)
+            return
+        }
+
+        // 2. Anti-uninstall / Device Admin deactivation guard (only targets exact uninstall/admin screens)
+        if (activeConfig.uninstallProtection) {
+            val isDeactivatingAdmin = targetClass.contains("DeviceAdminAdd", ignoreCase = true) ||
+                targetClass.contains("DeviceAdminSettings", ignoreCase = true)
+            val isUninstalling = TamperProtectionEngine.isInstallerPackage(targetPackage) &&
+                targetClass.contains("Uninstall", ignoreCase = true)
+
+            if (isDeactivatingAdmin || isUninstalling) {
+                if (targetPackage == lastBlockedPackage && (now - lastBlockActionTime) < BLOCK_COOLDOWN_MS) {
+                    return
+                }
+                lastBlockedPackage = targetPackage
+                lastBlockActionTime = now
+                ejectHomeWithToast(
+                    if (isDeactivatingAdmin) {
+                        "🔒 FocusGuard: Device Admin cannot be disabled during an active focus session."
+                    } else {
+                        "🔒 FocusGuard: Uninstallation is locked during an active focus session."
+                    }
+                )
+            }
+        }
+    }
+
+    private fun enforceBlockOverlay(targetPackage: String) {
+        try {
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            startActivity(homeIntent)
+
+            val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
+            }
+            startActivity(overlayIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error launching BlockOverlayActivity", e)
+        }
+    }
+
+    private fun ejectHomeWithToast(message: String) {
+        try {
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            startActivity(homeIntent)
+            mainHandler.post {
+                try {
+                    Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error ejecting from tamper screen", e)
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "FocusGuard Protection",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Keeps your focus schedule active without interfering with payment apps"
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("FocusGuard Active")
+            .setContentText("Protecting your focus schedule")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(openAppIntent)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+}

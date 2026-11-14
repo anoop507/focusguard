@@ -4,15 +4,20 @@
 
     <!-- Permission to show overlay over blocked apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    
+
+    <!-- Foreground service permissions for reliable background monitoring -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Permission to restore state after device reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    
+
     <!-- Permission to query installed apps (Instagram, YouTube, etc.) on Android 11+ -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
-    <!-- Optional permission for usage stats inspection -->
+    <!-- Usage stats permission for foreground app detection (does not trigger payment app blocks) -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
@@ -47,20 +52,16 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.AppBlocker.Overlay" />
 
-        <!-- Accessibility Service to detect foreground app changes -->
-        <!-- Dedicated headless process ':interceptor' keeps service immune to recents swiping & memory pressure -->
+        <!-- Foreground Monitor Service to detect foreground app changes via UsageStatsManager -->
+        <!-- Uses zero Accessibility permissions so payment apps like Google Pay work normally -->
         <service
-            android:name=".service.BlockerAccessibilityService"
-            android:exported="true"
+            android:name=".service.BlockerMonitorService"
+            android:exported="false"
             android:process=":interceptor"
-            android:label="@string/accessibility_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Monitoring foreground app launches to enforce user-configured focus schedules" />
         </service>
 
         <!-- Boot Receiver to recheck state after device reboot -->
