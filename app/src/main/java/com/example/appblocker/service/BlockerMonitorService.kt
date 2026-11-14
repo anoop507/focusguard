@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -27,8 +28,8 @@ import androidx.core.content.ContextCompat
 import com.example.appblocker.R
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.PreferencesRepository
-import com.example.appblocker.ui.BlockOverlayActivity
 import com.example.appblocker.ui.MainActivity
+import com.example.appblocker.ui.SystemOverlayManager
 import com.example.appblocker.util.ActiveConfigManager
 import com.example.appblocker.util.TamperProtectionEngine
 import com.example.appblocker.util.TimeScheduleValidator
@@ -50,6 +51,7 @@ class BlockerMonitorService : Service() {
     private lateinit var usageStatsManager: UsageStatsManager
     private lateinit var powerManager: PowerManager
     private lateinit var keyguardManager: KeyguardManager
+    private lateinit var systemOverlayManager: SystemOverlayManager
 
     private lateinit var workerThread: HandlerThread
     private lateinit var workerHandler: Handler
@@ -140,6 +142,7 @@ class BlockerMonitorService : Service() {
         usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        systemOverlayManager = SystemOverlayManager(this)
 
         workerThread = HandlerThread("FocusGuardMonitorThread").apply { start() }
         workerHandler = Handler(workerThread.looper)
@@ -181,6 +184,7 @@ class BlockerMonitorService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         stopPolling()
+        systemOverlayManager.hide()
         try {
             unregisterReceiver(systemReceiver)
         } catch (_: Exception) {
@@ -237,20 +241,23 @@ class BlockerMonitorService : Service() {
         val targetClass = currentForegroundClass ?: ""
 
         if (targetPackage == packageName || ESSENTIAL_SAFE_PACKAGES.contains(targetPackage)) {
+            systemOverlayManager.hide()
             return
         }
 
         val isScheduleActive = TimeScheduleValidator.isScheduleActive(activeConfig.schedule)
-        if (!isScheduleActive) return
+        if (!isScheduleActive) {
+            systemOverlayManager.hide()
+            return
+        }
 
         // 1. Selected blocked apps
         if (activeConfig.blockedPackages.contains(targetPackage)) {
-            if (targetPackage == lastBlockedPackage && (now - lastBlockActionTime) < BLOCK_COOLDOWN_MS) {
-                return
+            if (!systemOverlayManager.isShowing || targetPackage != lastBlockedPackage) {
+                lastBlockedPackage = targetPackage
+                lastBlockActionTime = now
+                enforceBlockOverlay(targetPackage)
             }
-            lastBlockedPackage = targetPackage
-            lastBlockActionTime = now
-            enforceBlockOverlay(targetPackage)
             return
         }
 
@@ -262,39 +269,35 @@ class BlockerMonitorService : Service() {
                 targetClass.contains("Uninstall", ignoreCase = true)
 
             if (isDeactivatingAdmin || isUninstalling) {
-                if (targetPackage == lastBlockedPackage && (now - lastBlockActionTime) < BLOCK_COOLDOWN_MS) {
-                    return
-                }
-                lastBlockedPackage = targetPackage
-                lastBlockActionTime = now
-                ejectHomeWithToast(
-                    if (isDeactivatingAdmin) {
-                        "🔒 FocusGuard: Device Admin cannot be disabled during an active focus session."
-                    } else {
-                        "🔒 FocusGuard: Uninstallation is locked during an active focus session."
+                if (!systemOverlayManager.isShowing || targetPackage != lastBlockedPackage) {
+                    lastBlockedPackage = targetPackage
+                    lastBlockActionTime = now
+                    enforceBlockOverlay(targetPackage)
+                    mainHandler.post {
+                        try {
+                            Toast.makeText(
+                                applicationContext,
+                                if (isDeactivatingAdmin) {
+                                    "🔒 FocusGuard: Device Admin cannot be disabled during an active focus session."
+                                } else {
+                                    "🔒 FocusGuard: Uninstallation is locked during an active focus session."
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (_: Exception) {
+                        }
                     }
-                )
+                }
+                return
             }
         }
+
+        systemOverlayManager.hide()
     }
 
     private fun enforceBlockOverlay(targetPackage: String) {
-        try {
-            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            startActivity(homeIntent)
-
-            val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, targetPackage)
-            }
-            startActivity(overlayIntent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error launching BlockOverlayActivity", e)
+        if (Settings.canDrawOverlays(this)) {
+            systemOverlayManager.show(targetPackage, activeConfig.schedule, activeConfig.quotes)
         }
     }
 
