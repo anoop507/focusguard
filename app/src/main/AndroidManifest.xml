@@ -39,6 +39,7 @@
         <activity
             android:name=".ui.BlockOverlayActivity"
             android:exported="false"
+            android:process=":overlay"
             android:launchMode="singleInstance"
             android:taskAffinity=":overlay"
             android:excludeFromRecents="true"
@@ -47,9 +48,11 @@
             android:theme="@style/Theme.AppBlocker.Overlay" />
 
         <!-- Accessibility Service to detect foreground app changes -->
+        <!-- Dedicated headless process ':interceptor' keeps service immune to recents swiping & memory pressure -->
         <service
             android:name=".service.BlockerAccessibilityService"
             android:exported="true"
+            android:process=":interceptor"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

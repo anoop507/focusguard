@@ -10,13 +10,17 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.util.TimeScheduleValidator
+import com.example.appblocker.util.ActiveConfigManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "blocker_preferences")
 
@@ -127,6 +131,19 @@ class PreferencesRepository(private val context: Context) {
         started = SharingStarted.Eagerly,
         initialValue = true
     )
+
+    init {
+        applicationScope.launch {
+            combine(
+                blockedPackagesFlow,
+                scheduleFlow,
+                uninstallProtectionFlow,
+                allQuotesFlow
+            ) { blocked, sched, protect, quotes ->
+                ActiveConfigManager.writeConfig(context, blocked, sched, protect, quotes)
+            }.collect()
+        }
+    }
 
     suspend fun setBlockedPackages(packages: Set<String>) {
         val currentSchedule = cachedSchedule.value

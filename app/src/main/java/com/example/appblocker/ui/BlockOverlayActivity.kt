@@ -63,8 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.AppRepository
-import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.theme.AppBlockerTheme
 import com.example.appblocker.ui.theme.BackgroundDark
 import com.example.appblocker.ui.theme.BlockedRose
@@ -74,6 +74,7 @@ import com.example.appblocker.ui.theme.SurfaceElevated
 import com.example.appblocker.ui.theme.TextMuted
 import com.example.appblocker.ui.theme.TextPrimary
 import com.example.appblocker.ui.theme.TextSecondary
+import com.example.appblocker.util.ActiveConfigManager
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -86,22 +87,23 @@ class BlockOverlayActivity : ComponentActivity() {
     }
 
     private lateinit var appRepository: AppRepository
-    private lateinit var preferencesRepository: PreferencesRepository
     private var currentAppName by mutableStateOf("Instagram")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appRepository = AppRepository(this)
-        preferencesRepository = PreferencesRepository.getInstance(this)
 
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: "com.instagram.android"
         currentAppName = appRepository.getAppName(packageName)
+
+        val activeConfig = ActiveConfigManager.readConfig(this)
 
         setContent {
             AppBlockerTheme {
                 BlockOverlayContent(
                     appName = currentAppName,
-                    preferencesRepository = preferencesRepository,
+                    schedule = activeConfig.schedule,
+                    quotes = activeConfig.quotes,
                     onGoHome = { navigateHome() }
                 )
             }
@@ -145,21 +147,14 @@ class BlockOverlayActivity : ComponentActivity() {
 @Composable
 fun BlockOverlayContent(
     appName: String,
-    preferencesRepository: PreferencesRepository,
+    schedule: BlockSchedule,
+    quotes: List<String>,
     onGoHome: () -> Unit
 ) {
-    val quotes by preferencesRepository.allQuotesFlow.collectAsState(initial = PreferencesRepository.DEFAULT_QUOTES)
-    val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = preferencesRepository.cachedSchedule.value)
-
-    var currentQuoteIndex by remember { mutableIntStateOf(0) }
-    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
-
-    // Pick a random quote on initial display
-    LaunchedEffect(quotes) {
-        if (quotes.isNotEmpty()) {
-            currentQuoteIndex = Random.nextInt(quotes.size)
-        }
+    var currentQuoteIndex by remember {
+        mutableIntStateOf(if (quotes.isNotEmpty()) Random.nextInt(quotes.size) else 0)
     }
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
 
     // Refresh time remaining periodically only while resumed in foreground
     val lifecycleOwner = LocalLifecycleOwner.current

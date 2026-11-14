@@ -2,8 +2,10 @@ package com.example.appblocker.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -14,18 +16,44 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.BlockOverlayActivity
+import com.example.appblocker.util.ActiveConfigManager
 import com.example.appblocker.util.TamperProtectionEngine
 import com.example.appblocker.util.TimeScheduleValidator
 
 class BlockerAccessibilityService : AccessibilityService() {
 
-    private lateinit var preferencesRepository: PreferencesRepository
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastBlockedTime: Long = 0L
     private var lastBlockedPackage: String? = null
     private var pendingOverlayRunnable: Runnable? = null
+
+    private var activeConfig: ActiveConfigManager.Config = ActiveConfigManager.Config(
+        blockedPackages = PreferencesRepository.DEFAULT_BLOCKED_PACKAGES,
+        schedule = BlockSchedule(strictMode = true),
+        uninstallProtection = true,
+        quotes = PreferencesRepository.DEFAULT_QUOTES
+    )
+
+    private val configReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ActiveConfigManager.ACTION_CONFIG_CHANGED) {
+                loadConfig()
+            }
+        }
+    }
+
+    private fun loadConfig() {
+        try {
+            activeConfig = ActiveConfigManager.readConfig(this)
+            Log.d(TAG, "Active config reloaded: ${activeConfig.blockedPackages.size} packages, active=${TimeScheduleValidator.isScheduleActive(activeConfig.schedule)}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error reloading active config", e)
+        }
+    }
 
     companion object {
         private const val TAG = "BlockerService"
@@ -88,8 +116,25 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onCreate() {
         super.onCreate()
-        preferencesRepository = PreferencesRepository.getInstance(applicationContext)
-        Log.d(TAG, "BlockerAccessibilityService created")
+        loadConfig()
+        val filter = IntentFilter(ActiveConfigManager.ACTION_CONFIG_CHANGED)
+        ContextCompat.registerReceiver(
+            this,
+            configReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        Log.d(TAG, "BlockerAccessibilityService created in process ${android.os.Process.myPid()}")
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(configReceiver)
+        } catch (e: Exception) {
+            // Ignore
+        }
+        Log.d(TAG, "BlockerAccessibilityService destroyed")
     }
 
     override fun onServiceConnected() {
@@ -125,13 +170,12 @@ class BlockerAccessibilityService : AccessibilityService() {
         try {
             val targetPackage = event.packageName?.toString() ?: return
 
-            val schedule = preferencesRepository.cachedSchedule.value
-            val isScheduleActive = TimeScheduleValidator.isScheduleActive(schedule)
+            val isScheduleActive = TimeScheduleValidator.isScheduleActive(activeConfig.schedule)
 
             // 1. FAST-PATH: INSTANT ZERO-LATENCY REDIRECTION FOR RESTRICTED APPS
             // Zero Binder IPC overhead, 0ms latency, zero ANR risk!
             if (isScheduleActive) {
-                val blockedPackages = preferencesRepository.cachedBlockedPackages.value
+                val blockedPackages = activeConfig.blockedPackages
                 if (blockedPackages.contains(targetPackage)) {
                     // Always immediately eject to Home Screen on EVERY event
                     performGlobalAction(GLOBAL_ACTION_HOME)
@@ -149,7 +193,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             }
 
             // 3. ANTI-UNINSTALL & TAMPER PROTECTION (Settings, Installer, Play Store, Launcher)
-            val isProtectionEnabled = preferencesRepository.cachedUninstallProtection.value
+            val isProtectionEnabled = activeConfig.uninstallProtection
             val isSettings = TamperProtectionEngine.isSettingsPackage(targetPackage)
             val isInstaller = TamperProtectionEngine.isInstallerPackage(targetPackage)
             val isPlayStore = TamperProtectionEngine.isPlayStorePackage(targetPackage)
