@@ -74,24 +74,28 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    private fun parseSchedule(prefs: Preferences): BlockSchedule {
+        val daysStrings = prefs[KEY_ACTIVE_DAYS] ?: (1..7).map { it.toString() }.toSet()
+        val days = daysStrings.mapNotNull { it.toIntOrNull() }.toSet()
+
+        return BlockSchedule(
+            startHour = (prefs[KEY_START_HOUR] ?: 21).coerceIn(0, 23),
+            startMinute = (prefs[KEY_START_MINUTE] ?: 0).coerceIn(0, 59),
+            endHour = (prefs[KEY_END_HOUR] ?: 12).coerceIn(0, 23),
+            endMinute = (prefs[KEY_END_MINUTE] ?: 0).coerceIn(0, 59),
+            isEnabled = prefs[KEY_ENABLED] ?: true,
+            activeDays = if (days.isEmpty()) (1..7).toSet() else days,
+            strictMode = prefs[KEY_STRICT_MODE] ?: true
+        )
+    }
+
     // Flow for UI observation
     val blockedPackagesFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
         prefs[KEY_BLOCKED_PACKAGES] ?: DEFAULT_BLOCKED_PACKAGES
     }
 
     val scheduleFlow: Flow<BlockSchedule> = context.dataStore.data.map { prefs ->
-        val daysStrings = prefs[KEY_ACTIVE_DAYS] ?: (1..7).map { it.toString() }.toSet()
-        val days = daysStrings.mapNotNull { it.toIntOrNull() }.toSet()
-
-        BlockSchedule(
-            startHour = prefs[KEY_START_HOUR] ?: 21,
-            startMinute = prefs[KEY_START_MINUTE] ?: 0,
-            endHour = prefs[KEY_END_HOUR] ?: 12,
-            endMinute = prefs[KEY_END_MINUTE] ?: 0,
-            isEnabled = prefs[KEY_ENABLED] ?: true,
-            activeDays = if (days.isEmpty()) (1..7).toSet() else days,
-            strictMode = prefs[KEY_STRICT_MODE] ?: true // Always true by default
-        )
+        parseSchedule(prefs)
     }
 
     val customQuotesFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
@@ -145,74 +149,77 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    private fun isStrictLocked(schedule: BlockSchedule): Boolean {
+        return schedule.strictMode && TimeScheduleValidator.isScheduleActive(schedule)
+    }
+
     suspend fun setBlockedPackages(packages: Set<String>) {
-        val currentSchedule = cachedSchedule.value
-        val isLocked = currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)
         context.dataStore.edit { prefs ->
+            val currentSchedule = parseSchedule(prefs)
             val current = prefs[KEY_BLOCKED_PACKAGES] ?: DEFAULT_BLOCKED_PACKAGES
             // In strict mode, you can only ADD apps, never remove existing blocked apps
-            val finalPackages = if (isLocked) (current + packages) else packages
+            val finalPackages = if (isStrictLocked(currentSchedule)) (current + packages) else packages
             prefs[KEY_BLOCKED_PACKAGES] = finalPackages
         }
     }
 
     suspend fun togglePackage(packageName: String, shouldBlock: Boolean): Boolean {
-        val currentSchedule = cachedSchedule.value
-        if (!shouldBlock && currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
-            return false // Blocked by strict mode
-        }
+        var allowed = true
         context.dataStore.edit { prefs ->
-            val current = prefs[KEY_BLOCKED_PACKAGES] ?: DEFAULT_BLOCKED_PACKAGES
-            val updated = if (shouldBlock) {
-                current + packageName
-            } else {
-                current - packageName
+            val currentSchedule = parseSchedule(prefs)
+            if (!shouldBlock && isStrictLocked(currentSchedule)) {
+                allowed = false
+                return@edit
             }
-            prefs[KEY_BLOCKED_PACKAGES] = updated
+            val current = prefs[KEY_BLOCKED_PACKAGES] ?: DEFAULT_BLOCKED_PACKAGES
+            prefs[KEY_BLOCKED_PACKAGES] = if (shouldBlock) current + packageName else current - packageName
         }
-        return true
+        return allowed
     }
 
     suspend fun updateSchedule(schedule: BlockSchedule): Boolean {
-        val currentSchedule = cachedSchedule.value
-        // If actively running, disallow modifying schedule (prevents loophole of setting earlier end time)
-        if (currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
-            return false
-        }
+        var allowed = true
         context.dataStore.edit { prefs ->
-            prefs[KEY_START_HOUR] = schedule.startHour
-            prefs[KEY_START_MINUTE] = schedule.startMinute
-            prefs[KEY_END_HOUR] = schedule.endHour
-            prefs[KEY_END_MINUTE] = schedule.endMinute
+            val currentSchedule = parseSchedule(prefs)
+            if (isStrictLocked(currentSchedule)) {
+                allowed = false
+                return@edit
+            }
+            prefs[KEY_START_HOUR] = schedule.startHour.coerceIn(0, 23)
+            prefs[KEY_START_MINUTE] = schedule.startMinute.coerceIn(0, 59)
+            prefs[KEY_END_HOUR] = schedule.endHour.coerceIn(0, 23)
+            prefs[KEY_END_MINUTE] = schedule.endMinute.coerceIn(0, 59)
             prefs[KEY_ENABLED] = schedule.isEnabled
             prefs[KEY_ACTIVE_DAYS] = schedule.activeDays.map { it.toString() }.toSet()
             prefs[KEY_STRICT_MODE] = schedule.strictMode
         }
-        return true
+        return allowed
     }
 
     suspend fun setScheduleEnabled(enabled: Boolean): Boolean {
-        val currentSchedule = cachedSchedule.value
-        // Non-bypassable strict enforcement during active window
-        if (!enabled && currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
-            return false
-        }
+        var allowed = true
         context.dataStore.edit { prefs ->
+            val currentSchedule = parseSchedule(prefs)
+            if (!enabled && isStrictLocked(currentSchedule)) {
+                allowed = false
+                return@edit
+            }
             prefs[KEY_ENABLED] = enabled
         }
-        return true
+        return allowed
     }
 
     suspend fun setUninstallProtection(enabled: Boolean): Boolean {
-        val currentSchedule = cachedSchedule.value
-        // Non-bypassable strict enforcement during active window
-        if (!enabled && currentSchedule.strictMode && TimeScheduleValidator.isScheduleActive(currentSchedule)) {
-            return false
-        }
+        var allowed = true
         context.dataStore.edit { prefs ->
+            val currentSchedule = parseSchedule(prefs)
+            if (!enabled && isStrictLocked(currentSchedule)) {
+                allowed = false
+                return@edit
+            }
             prefs[KEY_UNINSTALL_PROTECTION] = enabled
         }
-        return true
+        return allowed
     }
 
     suspend fun addCustomQuote(quote: String) {

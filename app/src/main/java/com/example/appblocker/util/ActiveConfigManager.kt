@@ -94,10 +94,10 @@ object ActiveConfigManager {
             }
 
             val schedule = BlockSchedule(
-                startHour = json.optInt("startHour", 21),
-                startMinute = json.optInt("startMinute", 0),
-                endHour = json.optInt("endHour", 12),
-                endMinute = json.optInt("endMinute", 0),
+                startHour = json.optInt("startHour", 21).coerceIn(0, 23),
+                startMinute = json.optInt("startMinute", 0).coerceIn(0, 59),
+                endHour = json.optInt("endHour", 12).coerceIn(0, 23),
+                endMinute = json.optInt("endMinute", 0).coerceIn(0, 59),
                 isEnabled = json.optBoolean("isEnabled", true),
                 activeDays = if (activeDays.isEmpty()) (1..7).toSet() else activeDays,
                 strictMode = json.optBoolean("strictMode", true)

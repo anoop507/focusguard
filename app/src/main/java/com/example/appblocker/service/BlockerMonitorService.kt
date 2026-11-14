@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -63,6 +64,7 @@ class BlockerMonitorService : Service() {
     private var lastBlockActionTime: Long = 0L
     private var lastBlockedPackage: String? = null
     private var isPollingActive = false
+    private var monotonicLockUntilElapsedMs: Long = 0L
 
     companion object {
         private const val TAG = "BlockerMonitorService"
@@ -119,6 +121,10 @@ class BlockerMonitorService : Service() {
                 ActiveConfigManager.ACTION_CONFIG_CHANGED -> loadConfig()
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> scheduleNextPoll(0L)
                 Intent.ACTION_SCREEN_OFF -> stopPolling()
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                    Log.w(TAG, "System time/timezone changed; enforcing monotonic session anchor")
+                    if (powerManager.isInteractive) scheduleNextPoll(0L)
+                }
             }
         }
     }
@@ -157,6 +163,8 @@ class BlockerMonitorService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,
@@ -237,6 +245,16 @@ class BlockerMonitorService : Service() {
             lastEventQueryTime = latestResumedTimestamp + 1L
         }
 
+        // Cold-start fallback: if service started while an app was already open, resolve recent app
+        if (currentForegroundPackage == null) {
+            val stats = usageStatsManager.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY,
+                now - 3600_000L,
+                now
+            )
+            currentForegroundPackage = stats?.maxByOrNull { it.lastTimeUsed }?.packageName
+        }
+
         val targetPackage = currentForegroundPackage ?: return
         val targetClass = currentForegroundClass ?: ""
 
@@ -245,7 +263,24 @@ class BlockerMonitorService : Service() {
             return
         }
 
-        val isScheduleActive = TimeScheduleValidator.isScheduleActive(activeConfig.schedule)
+        val isWallClockActive = TimeScheduleValidator.isScheduleActive(activeConfig.schedule)
+        val elapsedNow = SystemClock.elapsedRealtime()
+        if (!activeConfig.schedule.isEnabled) {
+            monotonicLockUntilElapsedMs = 0L
+        } else if (isWallClockActive && activeConfig.schedule.strictMode) {
+            val remainingMs = TimeScheduleValidator.getTimeRemaining(activeConfig.schedule)?.toMillis() ?: 0L
+            if (monotonicLockUntilElapsedMs == 0L && remainingMs > 0L) {
+                monotonicLockUntilElapsedMs = elapsedNow + remainingMs
+            }
+        } else if (elapsedNow >= monotonicLockUntilElapsedMs) {
+            monotonicLockUntilElapsedMs = 0L
+        }
+
+        val isMonotonicLockActive = activeConfig.schedule.strictMode &&
+            activeConfig.schedule.isEnabled &&
+            elapsedNow < monotonicLockUntilElapsedMs
+        val isScheduleActive = isWallClockActive || isMonotonicLockActive
+
         if (!isScheduleActive) {
             systemOverlayManager.hide()
             return
@@ -261,29 +296,35 @@ class BlockerMonitorService : Service() {
             return
         }
 
-        // 2. Anti-uninstall / Device Admin deactivation guard (only targets exact uninstall/admin screens)
+        // 2. Anti-tamper guard (Device Admin deactivation, Uninstaller, Date/Time, App Info / Permission revocation)
         if (activeConfig.uninstallProtection) {
             val isDeactivatingAdmin = targetClass.contains("DeviceAdminAdd", ignoreCase = true) ||
                 targetClass.contains("DeviceAdminSettings", ignoreCase = true)
             val isUninstalling = TamperProtectionEngine.isInstallerPackage(targetPackage) &&
                 targetClass.contains("Uninstall", ignoreCase = true)
+            val isTimeTampering = targetClass.contains("DateTimeSettings", ignoreCase = true) ||
+                targetClass.contains("ZonePicker", ignoreCase = true)
+            val hasOverlayPermission = Settings.canDrawOverlays(this)
+            val isPermissionOrForceStopTamper = hasOverlayPermission && (
+                targetClass.contains("InstalledAppDetails", ignoreCase = true) ||
+                    targetClass.contains("UsageAccessSettings", ignoreCase = true) ||
+                    targetClass.contains("OverlaySettings", ignoreCase = true)
+                )
 
-            if (isDeactivatingAdmin || isUninstalling) {
+            if (isDeactivatingAdmin || isUninstalling || isTimeTampering || isPermissionOrForceStopTamper) {
                 if (!systemOverlayManager.isShowing || targetPackage != lastBlockedPackage) {
                     lastBlockedPackage = targetPackage
                     lastBlockActionTime = now
                     enforceBlockOverlay(targetPackage)
+                    val reasonMsg = when {
+                        isTimeTampering -> "🔒 FocusGuard: Date & time settings are locked during an active focus session."
+                        isDeactivatingAdmin -> "🔒 FocusGuard: Device Admin cannot be disabled during an active focus session."
+                        isPermissionOrForceStopTamper -> "🔒 FocusGuard: App permissions and App Info are locked during an active focus session."
+                        else -> "🔒 FocusGuard: Uninstallation is locked during an active focus session."
+                    }
                     mainHandler.post {
                         try {
-                            Toast.makeText(
-                                applicationContext,
-                                if (isDeactivatingAdmin) {
-                                    "🔒 FocusGuard: Device Admin cannot be disabled during an active focus session."
-                                } else {
-                                    "🔒 FocusGuard: Uninstallation is locked during an active focus session."
-                                },
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            Toast.makeText(applicationContext, reasonMsg, Toast.LENGTH_SHORT).show()
                         } catch (_: Exception) {
                         }
                     }
