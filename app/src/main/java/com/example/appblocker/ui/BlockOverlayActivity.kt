@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.AppRepository
+import com.example.appblocker.ui.components.FocusGuardBrandIcon
+import com.example.appblocker.ui.components.PremiumCard
 import com.example.appblocker.ui.theme.AppBlockerTheme
 import com.example.appblocker.ui.theme.BackgroundDark
 import com.example.appblocker.ui.theme.BlockedRose
@@ -195,46 +197,41 @@ fun BlockOverlayContent(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Pulsing Mindfulness Breathing Sphere
+            // Pulsing Mindfulness Breathing Shield
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(112.dp)
                     .graphicsLayer {
                         scaleX = breathScale
                         scaleY = breathScale
                     }
-                    .background(PrimaryIndigo.copy(alpha = 0.15f), shape = CircleShape)
+                    .background(PrimaryIndigo.copy(alpha = 0.14f), shape = CircleShape)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(65.dp)
-                        .background(BlockedRose.copy(alpha = 0.25f), shape = CircleShape)
+                        .size(80.dp)
+                        .background(PrimaryIndigo.copy(alpha = 0.12f), shape = CircleShape)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = "App Locked",
-                        tint = BlockedRose,
-                        modifier = Modifier.size(32.dp)
-                    )
+                    FocusGuardBrandIcon(size = 48.dp)
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "STRICT LOCKDOWN ACTIVE",
+                text = "FOCUS SESSION ACTIVE",
                 style = MaterialTheme.typography.labelLarge,
-                color = BlockedRose,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 2.sp
+                color = com.example.appblocker.ui.theme.PrimaryLight,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.6.sp
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "$appName is Locked",
+                text = "$appName is paused",
                 style = MaterialTheme.typography.headlineLarge,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,
@@ -245,24 +242,20 @@ fun BlockOverlayContent(
 
             Text(
                 text = if (timeRemaining != null) {
-                    "Unlocks at ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} (${TimeScheduleValidator.formatRemainingTime(timeRemaining)} remaining)"
+                    "Unlocks at ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} • ${TimeScheduleValidator.formatRemainingTime(timeRemaining)} left"
                 } else {
-                    "Restricted during your focus window"
+                    "Paused during your focus window"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             // Mindfulness Quote Card
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+            PremiumCard(cornerRadius = 20.dp) {
+                Column(modifier = Modifier.padding(22.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

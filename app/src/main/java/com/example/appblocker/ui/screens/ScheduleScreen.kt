@@ -1,6 +1,7 @@
 package com.example.appblocker.ui.screens
 
 import android.app.TimePickerDialog
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,8 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.PreferencesRepository
+import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.ui.theme.BorderSubtle
 import com.example.appblocker.ui.theme.PrimaryIndigo
 import com.example.appblocker.ui.theme.SurfaceDark
 import com.example.appblocker.ui.theme.SurfaceElevated
@@ -78,17 +81,16 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text(
-            text = "Block Schedule",
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary,
-            fontWeight = FontWeight.Bold
+        ScreenHeader(
+            title = "Block Schedule",
+            subtitle = "Configure your daily focus window and active days."
         )
 
         // Master Enable Card
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            border = BorderStroke(1.dp, BorderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -138,8 +140,9 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
 
         // Time Windows Card
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            border = BorderStroke(1.dp, BorderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {

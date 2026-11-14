@@ -3,8 +3,11 @@ package com.example.appblocker.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -13,6 +16,7 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -25,6 +29,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.screens.AppSelectionScreen
@@ -34,8 +42,9 @@ import com.example.appblocker.ui.screens.QuotesScreen
 import com.example.appblocker.ui.screens.ScheduleScreen
 import com.example.appblocker.ui.theme.AppBlockerTheme
 import com.example.appblocker.ui.theme.BackgroundDark
+import com.example.appblocker.ui.theme.BorderSubtle
+import com.example.appblocker.ui.theme.PrimaryLight
 import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
 import com.example.appblocker.ui.theme.TextMuted
 
 enum class AppTab(val label: String) {
@@ -72,81 +81,46 @@ class MainActivity : ComponentActivity() {
 fun MainAppScaffold(preferencesRepository: PreferencesRepository) {
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
 
+    val navItems = listOf(
+        AppTab.HOME to Icons.Default.Home,
+        AppTab.SCHEDULE to Icons.Default.Schedule,
+        AppTab.APPS to Icons.Default.Apps,
+        AppTab.QUOTES to Icons.Default.FormatQuote,
+        AppTab.PERMISSIONS to Icons.Default.Security
+    )
+
     Scaffold(
         containerColor = BackgroundDark,
         bottomBar = {
-            NavigationBar(
-                containerColor = SurfaceDark
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == AppTab.HOME,
-                    onClick = { selectedTab = AppTab.HOME },
-                    icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                    label = { Text("Home") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = PrimaryIndigo,
-                        selectedTextColor = PrimaryIndigo,
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted,
-                        indicatorColor = PrimaryIndigo.copy(alpha = 0.15f)
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == AppTab.SCHEDULE,
-                    onClick = { selectedTab = AppTab.SCHEDULE },
-                    icon = { Icon(Icons.Default.Schedule, contentDescription = "Schedule") },
-                    label = { Text("Schedule") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = PrimaryIndigo,
-                        selectedTextColor = PrimaryIndigo,
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted,
-                        indicatorColor = PrimaryIndigo.copy(alpha = 0.15f)
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == AppTab.APPS,
-                    onClick = { selectedTab = AppTab.APPS },
-                    icon = { Icon(Icons.Default.Apps, contentDescription = "Apps") },
-                    label = { Text("Apps") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = PrimaryIndigo,
-                        selectedTextColor = PrimaryIndigo,
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted,
-                        indicatorColor = PrimaryIndigo.copy(alpha = 0.15f)
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == AppTab.QUOTES,
-                    onClick = { selectedTab = AppTab.QUOTES },
-                    icon = { Icon(Icons.Default.FormatQuote, contentDescription = "Quotes") },
-                    label = { Text("Quotes") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = PrimaryIndigo,
-                        selectedTextColor = PrimaryIndigo,
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted,
-                        indicatorColor = PrimaryIndigo.copy(alpha = 0.15f)
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == AppTab.PERMISSIONS,
-                    onClick = { selectedTab = AppTab.PERMISSIONS },
-                    icon = { Icon(Icons.Default.Security, contentDescription = "Setup") },
-                    label = { Text("Setup") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = PrimaryIndigo,
-                        selectedTextColor = PrimaryIndigo,
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted,
-                        indicatorColor = PrimaryIndigo.copy(alpha = 0.15f)
-                    )
-                )
+            Column {
+                HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                NavigationBar(
+                    containerColor = Color(0xFF0D1321),
+                    tonalElevation = 0.dp
+                ) {
+                    navItems.forEach { (tab, icon) ->
+                        val isSelected = selectedTab == tab
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = { selectedTab = tab },
+                            icon = { Icon(icon, contentDescription = tab.label) },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = PrimaryLight,
+                                selectedTextColor = PrimaryLight,
+                                unselectedIconColor = TextMuted,
+                                unselectedTextColor = TextMuted,
+                                indicatorColor = PrimaryIndigo.copy(alpha = 0.16f)
+                            )
+                        )
+                    }
+                }
             }
         }
     ) { innerPadding ->
@@ -156,18 +130,24 @@ fun MainAppScaffold(preferencesRepository: PreferencesRepository) {
                 .padding(innerPadding)
                 .background(BackgroundDark)
         ) {
-            when (selectedTab) {
-                AppTab.HOME -> HomeScreen(
-                    preferencesRepository = preferencesRepository,
-                    onNavigateToSchedule = { selectedTab = AppTab.SCHEDULE },
-                    onNavigateToApps = { selectedTab = AppTab.APPS },
-                    onNavigateToPermissions = { selectedTab = AppTab.PERMISSIONS },
-                    onNavigateToQuotes = { selectedTab = AppTab.QUOTES }
-                )
-                AppTab.SCHEDULE -> ScheduleScreen(preferencesRepository = preferencesRepository)
-                AppTab.APPS -> AppSelectionScreen(preferencesRepository = preferencesRepository)
-                AppTab.QUOTES -> QuotesScreen(preferencesRepository = preferencesRepository)
-                AppTab.PERMISSIONS -> PermissionSetupScreen()
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(180),
+                label = "tabTransition"
+            ) { tab ->
+                when (tab) {
+                    AppTab.HOME -> HomeScreen(
+                        preferencesRepository = preferencesRepository,
+                        onNavigateToSchedule = { selectedTab = AppTab.SCHEDULE },
+                        onNavigateToApps = { selectedTab = AppTab.APPS },
+                        onNavigateToPermissions = { selectedTab = AppTab.PERMISSIONS },
+                        onNavigateToQuotes = { selectedTab = AppTab.QUOTES }
+                    )
+                    AppTab.SCHEDULE -> ScheduleScreen(preferencesRepository = preferencesRepository)
+                    AppTab.APPS -> AppSelectionScreen(preferencesRepository = preferencesRepository)
+                    AppTab.QUOTES -> QuotesScreen(preferencesRepository = preferencesRepository)
+                    AppTab.PERMISSIONS -> PermissionSetupScreen()
+                }
             }
         }
     }

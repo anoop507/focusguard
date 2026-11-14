@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,8 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appblocker.service.BlockerMonitorService
+import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.ui.theme.BorderSubtle
 import com.example.appblocker.ui.theme.PrimaryIndigo
 import com.example.appblocker.ui.theme.SurfaceDark
 import com.example.appblocker.ui.theme.TextMuted
@@ -106,17 +109,9 @@ fun PermissionSetupScreen() {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text(
-            text = "Required Permissions",
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            text = "To reliably block apps and prevent bypassing or uninstalling FocusGuard during your focus window, the following protections are required:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
+        ScreenHeader(
+            title = "Permissions & Setup",
+            subtitle = "Payment-safe protections to enforce your focus schedule and block uninstallation."
         )
 
         // Permission Card 1: Usage Access (Payment-Safe App Detection)
@@ -203,8 +198,12 @@ fun PermissionCard(
     onGrantClick: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        border = BorderStroke(
+            1.dp,
+            if (isGranted) ActiveEmerald.copy(alpha = 0.35f) else BorderSubtle
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {

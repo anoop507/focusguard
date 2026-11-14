@@ -2,6 +2,7 @@ package com.example.appblocker.ui.screens
 
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,9 @@ import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.model.BlockedApp
 import com.example.appblocker.data.repository.AppRepository
 import com.example.appblocker.data.repository.PreferencesRepository
+import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.ui.theme.BorderSubtle
 import com.example.appblocker.util.TimeScheduleValidator
 import com.example.appblocker.ui.theme.PrimaryIndigo
 import com.example.appblocker.ui.theme.SurfaceDark
@@ -104,19 +107,9 @@ fun AppSelectionScreen(
             .fillMaxSize()
             .padding(top = 20.dp, start = 20.dp, end = 20.dp)
     ) {
-        Text(
-            text = "Apps to Block",
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = "${blockedPackages.size} apps will be restricted during active focus windows",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
+        ScreenHeader(
+            title = "Apps to Block",
+            subtitle = "${blockedPackages.size} apps guarded during active focus windows"
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -238,9 +231,13 @@ fun AppItemRow(
     onToggle: (Boolean) -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isBlocked) SurfaceElevated else SurfaceDark
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (isBlocked) PrimaryIndigo.copy(alpha = 0.4f) else BorderSubtle
         ),
         modifier = Modifier.fillMaxWidth()
     ) {

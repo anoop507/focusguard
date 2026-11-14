@@ -1,5 +1,6 @@
 package com.example.appblocker.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.ui.theme.BorderSubtle
 import com.example.appblocker.ui.theme.PrimaryIndigo
 import com.example.appblocker.ui.theme.SurfaceDark
 import com.example.appblocker.ui.theme.SurfaceElevated
@@ -183,8 +185,12 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                 val isCustom = customQuotes.contains(quote)
 
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isCustom) PrimaryIndigo.copy(alpha = 0.4f) else BorderSubtle
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(

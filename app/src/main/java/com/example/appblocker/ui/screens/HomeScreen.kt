@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.appblocker.service.FocusGuardDeviceAdminReceiver
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -65,8 +67,10 @@ import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.service.BlockerMonitorService
+import com.example.appblocker.ui.components.FocusGuardBrandIcon
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.ui.theme.BorderSubtle
 import com.example.appblocker.ui.theme.PrimaryIndigo
 import com.example.appblocker.ui.theme.SurfaceDark
 import com.example.appblocker.ui.theme.SurfaceElevated
@@ -145,62 +149,71 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Text(
-                    text = "FocusGuard",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Unbreakable App Blocker",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FocusGuardBrandIcon(size = 40.dp)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "FocusGuard",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Text(
+                        text = "Intentional Focus Blocker",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
             }
 
             // Quick Status Pill
-            Box(
-                modifier = Modifier
-                    .background(
-                        if (isCurrentlyActive) BlockedRose.copy(alpha = 0.15f) else SurfaceElevated,
-                        shape = RoundedCornerShape(20.dp)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            Surface(
+                color = if (isCurrentlyActive) PrimaryIndigo.copy(alpha = 0.16f) else SurfaceElevated,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (isCurrentlyActive) PrimaryIndigo.copy(alpha = 0.45f) else BorderSubtle
+                )
             ) {
                 Text(
-                    text = if (isCurrentlyActive) "STRICT LOCK" else "STANDBY",
-                    color = if (isCurrentlyActive) BlockedRose else TextSecondary,
+                    text = if (isCurrentlyActive) "● ACTIVE" else "STANDBY",
+                    color = if (isCurrentlyActive) com.example.appblocker.ui.theme.PrimaryLight else TextSecondary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    letterSpacing = 1.sp
+                    fontSize = 11.sp,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
         }
 
         // Hero Status Card
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            border = BorderStroke(
+                1.dp,
+                if (isCurrentlyActive) PrimaryIndigo.copy(alpha = 0.4f) else BorderSubtle
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(22.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(10.dp)
                             .background(
-                                if (isCurrentlyActive) BlockedRose else ActiveEmerald,
+                                if (isCurrentlyActive) PrimaryIndigo else ActiveEmerald,
                                 shape = CircleShape
                             )
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = if (isCurrentlyActive) "Strict Focus Window Active" else "Focus Window Inactive",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (isCurrentlyActive) "Focus Window Active" else "Focus Window Inactive",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -208,10 +221,10 @@ fun HomeScreen(
 
                 if (isCurrentlyActive && timeRemaining != null) {
                     Text(
-                        text = "Apps locked for another ${TimeScheduleValidator.formatRemainingTime(timeRemaining)}",
+                        text = "Locked for ${TimeScheduleValidator.formatRemainingTime(timeRemaining)}",
                         style = MaterialTheme.typography.headlineMedium,
                         color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 24.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -230,7 +243,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Runs overnight until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)} next day",
+                        text = "Runs until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -253,11 +266,11 @@ fun HomeScreen(
                         )
                         Text(
                             text = if (isCurrentlyActive)
-                                "🔒 Unbreakable: Cannot be turned off until 12:00 PM"
+                                "Locked until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}"
                             else
-                                "Ready. Turns on automatically at 9:00 PM",
+                                "Ready • Starts at ${TimeScheduleValidator.formatTime12Hour(schedule.startHour, schedule.startMinute)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isCurrentlyActive) BlockedRose else TextMuted,
+                            color = if (isCurrentlyActive) com.example.appblocker.ui.theme.PrimaryLight else TextMuted,
                             fontSize = 12.sp
                         )
                     }
@@ -557,8 +570,9 @@ fun NavActionCard(
     onClick: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        border = BorderStroke(1.dp, BorderSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
