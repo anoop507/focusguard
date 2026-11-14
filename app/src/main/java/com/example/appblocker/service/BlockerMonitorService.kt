@@ -115,15 +115,22 @@ class BlockerMonitorService : Service() {
         }
     }
 
+    private val configReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ActiveConfigManager.ACTION_CONFIG_CHANGED) {
+                loadConfig()
+            }
+        }
+    }
+
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                ActiveConfigManager.ACTION_CONFIG_CHANGED -> loadConfig()
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> scheduleNextPoll(0L)
-                Intent.ACTION_SCREEN_OFF -> stopPolling()
+                Intent.ACTION_SCREEN_OFF -> scheduleNextPoll(2000L)
                 Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                     Log.w(TAG, "System time/timezone changed; enforcing monotonic session anchor")
-                    if (powerManager.isInteractive) scheduleNextPoll(0L)
+                    scheduleNextPoll(0L)
                 }
             }
         }
@@ -131,15 +138,17 @@ class BlockerMonitorService : Service() {
 
     private val pollRunnable = Runnable {
         if (!isPollingActive) return@Runnable
-        try {
-            checkForegroundApp()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error checking foreground app", e)
-        }
-        if (powerManager.isInteractive) {
+        val isAwakeAndUnlocked = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
+        if (isAwakeAndUnlocked) {
+            try {
+                checkForegroundApp()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error checking foreground app", e)
+            }
             scheduleNextPoll(POLL_INTERVAL_MS)
         } else {
-            isPollingActive = false
+            // Keep lightweight watchdog alive so missed screen broadcasts can never halt monitoring
+            scheduleNextPoll(2000L)
         }
     }
 
@@ -158,8 +167,14 @@ class BlockerMonitorService : Service() {
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
 
-        val filter = IntentFilter().apply {
-            addAction(ActiveConfigManager.ACTION_CONFIG_CHANGED)
+        ContextCompat.registerReceiver(
+            this,
+            configReceiver,
+            IntentFilter(ActiveConfigManager.ACTION_CONFIG_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        val systemFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -169,19 +184,17 @@ class BlockerMonitorService : Service() {
         ContextCompat.registerReceiver(
             this,
             systemReceiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            systemFilter,
+            ContextCompat.RECEIVER_EXPORTED
         )
 
-        if (powerManager.isInteractive) {
-            scheduleNextPoll(0L)
-        }
+        scheduleNextPoll(0L)
         Log.d(TAG, "BlockerMonitorService created in process ${Process.myPid()}")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         loadConfig()
-        if (powerManager.isInteractive && !isPollingActive) {
+        if (!isPollingActive) {
             scheduleNextPoll(0L)
         }
         return START_STICKY
@@ -193,6 +206,10 @@ class BlockerMonitorService : Service() {
         super.onDestroy()
         stopPolling()
         systemOverlayManager.hide()
+        try {
+            unregisterReceiver(configReceiver)
+        } catch (_: Exception) {
+        }
         try {
             unregisterReceiver(systemReceiver)
         } catch (_: Exception) {
