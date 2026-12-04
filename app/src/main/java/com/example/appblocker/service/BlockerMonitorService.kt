@@ -313,7 +313,7 @@ class BlockerMonitorService : Service() {
             return
         }
 
-        // 2. Anti-tamper guard (Device Admin deactivation, Uninstaller, Date/Time, App Info / Permission revocation)
+        // 2. Anti-tamper guard (Device Admin deactivation, Uninstaller, Date/Time, Permission revocation)
         if (activeConfig.uninstallProtection) {
             val isDeactivatingAdmin = targetClass.contains("DeviceAdminAdd", ignoreCase = true) ||
                 targetClass.contains("DeviceAdminSettings", ignoreCase = true)
@@ -322,29 +322,24 @@ class BlockerMonitorService : Service() {
             val isTimeTampering = targetClass.contains("DateTimeSettings", ignoreCase = true) ||
                 targetClass.contains("ZonePicker", ignoreCase = true)
             val hasOverlayPermission = Settings.canDrawOverlays(this)
-            val isPermissionOrForceStopTamper = hasOverlayPermission && (
-                targetClass.contains("InstalledAppDetails", ignoreCase = true) ||
-                    targetClass.contains("UsageAccessSettings", ignoreCase = true) ||
+            val isPermissionTamper = hasOverlayPermission && (
+                targetClass.contains("UsageAccessSettings", ignoreCase = true) ||
                     targetClass.contains("OverlaySettings", ignoreCase = true)
                 )
 
-            if (isDeactivatingAdmin || isUninstalling || isTimeTampering || isPermissionOrForceStopTamper) {
-                if (!systemOverlayManager.isShowing || targetPackage != lastBlockedPackage) {
+            if (isDeactivatingAdmin || isUninstalling || isTimeTampering || isPermissionTamper) {
+                if ((now - lastBlockActionTime) >= 450L || targetPackage != lastBlockedPackage) {
                     lastBlockedPackage = targetPackage
                     lastBlockActionTime = now
-                    enforceBlockOverlay(targetPackage)
                     val reasonMsg = when {
                         isTimeTampering -> "🔒 FocusGuard: Date & time settings are locked during an active focus session."
                         isDeactivatingAdmin -> "🔒 FocusGuard: Device Admin cannot be disabled during an active focus session."
-                        isPermissionOrForceStopTamper -> "🔒 FocusGuard: App permissions and App Info are locked during an active focus session."
+                        isPermissionTamper -> "🔒 FocusGuard: FocusGuard permissions are locked during an active focus session."
                         else -> "🔒 FocusGuard: Uninstallation is locked during an active focus session."
                     }
-                    mainHandler.post {
-                        try {
-                            Toast.makeText(applicationContext, reasonMsg, Toast.LENGTH_SHORT).show()
-                        } catch (_: Exception) {
-                        }
-                    }
+                    // Eject directly to Home (Android 12+ hides overlays over Device Admin / Uninstaller)
+                    ejectHomeWithToast(reasonMsg)
+                    enforceBlockOverlay(targetPackage)
                 }
                 return
             }

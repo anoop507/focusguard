@@ -165,6 +165,49 @@ fun PermissionSetupScreen() {
             }
         )
 
+        // Permission Card 4: Background Pop-up Windows (OnePlus / ColorOS / MIUI)
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            border = BorderStroke(1.dp, BorderSubtle),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = "Background Pop-up Windows (OnePlus / Oppo)",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Allows FocusGuard to kick you out of Device Admin & Uninstall screens during strict mode (rest of Settings still works). Tap Open App Info → Permissions → Display pop-up windows while running in the background → Allow.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    lineHeight = 20.sp
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                        context.startActivity(intent)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Open App Info",
+                        color = PrimaryIndigo,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
         // Informational tip about battery optimization
         Card(
             shape = RoundedCornerShape(16.dp),
