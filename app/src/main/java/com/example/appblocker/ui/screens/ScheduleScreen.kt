@@ -124,7 +124,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedThumbColor = if (isCurrentlyActive) Color.White else MaterialTheme.colorScheme.onPrimary,
                         checkedTrackColor = if (isCurrentlyActive) BlockedRose else MaterialTheme.colorScheme.primary
                     )
                 )
@@ -235,8 +235,9 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
 
         // Days of the week selection
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -280,7 +281,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         ) {
                             Text(
                                 text = dayNames[index],
-                                color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -292,8 +293,9 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
 
         // Strict Mode
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -329,7 +331,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedThumbColor = Color.White,
                         checkedTrackColor = BlockedRose
                     )
                 )
