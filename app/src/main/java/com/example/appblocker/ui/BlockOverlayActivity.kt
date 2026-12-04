@@ -94,7 +94,7 @@ class BlockOverlayActivity : ComponentActivity() {
         val activeConfig = ActiveConfigManager.readConfig(this)
 
         setContent {
-            AppBlockerTheme {
+            AppBlockerTheme(themeStyle = activeConfig.themeStyle) {
                 BlockOverlayContent(
                     appName = currentAppName,
                     schedule = activeConfig.schedule,

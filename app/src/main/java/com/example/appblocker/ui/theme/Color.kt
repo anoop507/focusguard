@@ -24,6 +24,12 @@ val DarkTextPrimary = Color(0xFFFAFAFA)
 val DarkTextSecondary = Color(0xFFA1A1AA)
 val DarkTextMuted = Color(0xFF71717A)
 
+// Emerald Accent Tokens (Light & Dark)
+val EmeraldLightPrimary = Color(0xFF059669)
+val EmeraldLightOnPrimary = Color(0xFFFFFFFF)
+val EmeraldDarkPrimary = Color(0xFF10B981)
+val EmeraldDarkOnPrimary = Color(0xFF052E16)
+
 // Semantic Status Accents
 val ActiveEmerald = Color(0xFF10B981)
 val BlockedRose = Color(0xFFEF4444)

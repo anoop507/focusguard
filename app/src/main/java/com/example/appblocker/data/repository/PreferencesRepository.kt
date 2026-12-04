@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.appblocker.data.model.BlockSchedule
+import com.example.appblocker.ui.theme.AppThemeStyle
 import com.example.appblocker.util.TimeScheduleValidator
 import com.example.appblocker.util.ActiveConfigManager
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_STRICT_MODE = booleanPreferencesKey("strict_mode")
         private val KEY_CUSTOM_QUOTES = stringSetPreferencesKey("custom_quotes")
         private val KEY_UNINSTALL_PROTECTION = booleanPreferencesKey("uninstall_protection")
+        private val KEY_THEME_STYLE = stringPreferencesKey("theme_style")
 
         // Default apps to suggest blocking
         val DEFAULT_BLOCKED_PACKAGES = setOf(
@@ -111,6 +114,21 @@ class PreferencesRepository(private val context: Context) {
         prefs[KEY_UNINSTALL_PROTECTION] ?: true
     }
 
+    val themeStyleFlow: Flow<AppThemeStyle> = context.dataStore.data.map { prefs ->
+        val raw = prefs[KEY_THEME_STYLE] ?: AppThemeStyle.MONOCHROME.name
+        try {
+            AppThemeStyle.valueOf(raw)
+        } catch (_: Exception) {
+            AppThemeStyle.MONOCHROME
+        }
+    }
+
+    suspend fun setThemeStyle(style: AppThemeStyle) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_THEME_STYLE] = style.name
+        }
+    }
+
     // Hot state flow for low-latency queries from AccessibilityService
     val cachedSchedule: StateFlow<BlockSchedule> = scheduleFlow.stateIn(
         scope = applicationScope,
@@ -142,9 +160,10 @@ class PreferencesRepository(private val context: Context) {
                 blockedPackagesFlow,
                 scheduleFlow,
                 uninstallProtectionFlow,
-                allQuotesFlow
-            ) { blocked, sched, protect, quotes ->
-                ActiveConfigManager.writeConfig(context, blocked, sched, protect, quotes)
+                allQuotesFlow,
+                themeStyleFlow
+            ) { blocked, sched, protect, quotes, theme ->
+                ActiveConfigManager.writeConfig(context, blocked, sched, protect, quotes, theme)
             }.collect()
         }
     }

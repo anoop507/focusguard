@@ -25,6 +25,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import com.example.appblocker.ui.screens.PermissionSetupScreen
 import com.example.appblocker.ui.screens.QuotesScreen
 import com.example.appblocker.ui.screens.ScheduleScreen
 import com.example.appblocker.ui.theme.AppBlockerTheme
+import com.example.appblocker.ui.theme.AppThemeStyle
 
 enum class AppTab(val label: String) {
     HOME("Home"),
@@ -61,7 +63,8 @@ class MainActivity : ComponentActivity() {
         BlockerMonitorService.startIfPermitted(applicationContext)
 
         setContent {
-            AppBlockerTheme {
+            val themeStyle by preferencesRepository.themeStyleFlow.collectAsState(initial = AppThemeStyle.MONOCHROME)
+            AppBlockerTheme(themeStyle = themeStyle) {
                 MainAppScaffold(preferencesRepository)
             }
         }
@@ -142,7 +145,7 @@ fun MainAppScaffold(preferencesRepository: PreferencesRepository) {
                     AppTab.SCHEDULE -> ScheduleScreen(preferencesRepository = preferencesRepository)
                     AppTab.APPS -> AppSelectionScreen(preferencesRepository = preferencesRepository)
                     AppTab.QUOTES -> QuotesScreen(preferencesRepository = preferencesRepository)
-                    AppTab.PERMISSIONS -> PermissionSetupScreen()
+                    AppTab.PERMISSIONS -> PermissionSetupScreen(preferencesRepository = preferencesRepository)
                 }
             }
         }

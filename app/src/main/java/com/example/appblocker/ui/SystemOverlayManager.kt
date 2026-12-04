@@ -28,6 +28,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.appblocker.data.model.BlockSchedule
+import com.example.appblocker.ui.theme.AppThemeStyle
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlin.random.Random
 
@@ -58,7 +59,8 @@ class SystemOverlayManager(private val context: Context) {
     fun show(
         packageName: String,
         schedule: BlockSchedule,
-        quotes: List<String>
+        quotes: List<String>,
+        themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME
     ) {
         mainHandler.post {
             if (overlayView != null && currentBlockedPackage == packageName) {
@@ -82,7 +84,7 @@ class SystemOverlayManager(private val context: Context) {
                     "Your attention is your most valuable asset."
                 }
 
-                val view = buildOverlayView(appName, timeRemaining, quote, isDarkMode())
+                val view = buildOverlayView(appName, timeRemaining, quote, isDarkMode(), themeStyle)
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -160,19 +162,46 @@ class SystemOverlayManager(private val context: Context) {
         appName: String,
         timeRemaining: String,
         quote: String,
-        isDark: Boolean
+        isDark: Boolean,
+        themeStyle: AppThemeStyle
     ): View {
+        val isEmerald = themeStyle == AppThemeStyle.EMERALD
         val bgHex = if (isDark) "#FA000000" else "#FAFFFFFF"
         val cardHex = if (isDark) "#121214" else "#F4F4F5"
         val borderHex = if (isDark) "#27272A" else "#E4E4E7"
         val primaryTextHex = if (isDark) "#FAFAFA" else "#09090B"
         val secondaryTextHex = if (isDark) "#A1A1AA" else "#52525B"
         val mutedTextHex = "#71717A"
-        val pillBgHex = if (isDark) "#3F1D1D" else "#FEF2F2"
-        val pillBorderHex = if (isDark) "#7F1D1D" else "#FECACA"
-        val pillTextHex = if (isDark) "#FCA5A5" else "#DC2626"
-        val btnBgHex = if (isDark) "#FAFAFA" else "#18181B"
-        val btnTextHex = if (isDark) "#09090B" else "#FFFFFF"
+        val pillBgHex = when {
+            isEmerald && isDark -> "#064E3B"
+            isEmerald && !isDark -> "#ECFDF5"
+            isDark -> "#3F1D1D"
+            else -> "#FEF2F2"
+        }
+        val pillBorderHex = when {
+            isEmerald && isDark -> "#065F46"
+            isEmerald && !isDark -> "#A7F3D0"
+            isDark -> "#7F1D1D"
+            else -> "#FECACA"
+        }
+        val pillTextHex = when {
+            isEmerald && isDark -> "#6EE7B7"
+            isEmerald && !isDark -> "#047857"
+            isDark -> "#FCA5A5"
+            else -> "#DC2626"
+        }
+        val btnBgHex = when {
+            isEmerald && isDark -> "#10B981"
+            isEmerald && !isDark -> "#059669"
+            isDark -> "#FAFAFA"
+            else -> "#18181B"
+        }
+        val btnTextHex = when {
+            isEmerald && isDark -> "#052E16"
+            isEmerald && !isDark -> "#FFFFFF"
+            isDark -> "#09090B"
+            else -> "#FFFFFF"
+        }
 
         val root = object : LinearLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {

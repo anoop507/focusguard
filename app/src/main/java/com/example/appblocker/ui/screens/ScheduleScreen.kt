@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -124,8 +126,8 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = if (isCurrentlyActive) Color.White else MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = if (isCurrentlyActive) BlockedRose else MaterialTheme.colorScheme.primary
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
                     )
                 )
             }
@@ -252,14 +254,16 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     (1..7).forEachIndexed { index, dayNum ->
                         val isSelected = schedule.activeDays.contains(dayNum)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(42.dp)
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .clip(CircleShape)
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                     shape = CircleShape
@@ -331,8 +335,8 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = BlockedRose
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
                     )
                 )
             }

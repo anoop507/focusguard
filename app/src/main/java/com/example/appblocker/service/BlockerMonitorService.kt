@@ -350,7 +350,12 @@ class BlockerMonitorService : Service() {
 
     private fun enforceBlockOverlay(targetPackage: String) {
         if (Settings.canDrawOverlays(this)) {
-            systemOverlayManager.show(targetPackage, activeConfig.schedule, activeConfig.quotes)
+            systemOverlayManager.show(
+                targetPackage,
+                activeConfig.schedule,
+                activeConfig.quotes,
+                activeConfig.themeStyle
+            )
         }
     }
 

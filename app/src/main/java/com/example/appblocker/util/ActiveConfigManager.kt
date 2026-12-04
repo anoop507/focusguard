@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.data.repository.PreferencesRepository
+import com.example.appblocker.ui.theme.AppThemeStyle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +20,8 @@ object ActiveConfigManager {
         val blockedPackages: Set<String>,
         val schedule: BlockSchedule,
         val uninstallProtection: Boolean,
-        val quotes: List<String> = PreferencesRepository.DEFAULT_QUOTES
+        val quotes: List<String> = PreferencesRepository.DEFAULT_QUOTES,
+        val themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME
     )
 
     fun writeConfig(
@@ -27,7 +29,8 @@ object ActiveConfigManager {
         blockedPackages: Set<String>,
         schedule: BlockSchedule,
         uninstallProtection: Boolean,
-        quotes: List<String> = PreferencesRepository.DEFAULT_QUOTES
+        quotes: List<String> = PreferencesRepository.DEFAULT_QUOTES,
+        themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME
     ) {
         try {
             val json = JSONObject().apply {
@@ -41,6 +44,7 @@ object ActiveConfigManager {
                 put("strictMode", schedule.strictMode)
                 put("uninstallProtection", uninstallProtection)
                 put("quotes", JSONArray(quotes))
+                put("themeStyle", themeStyle.name)
             }
 
             val file = File(context.filesDir, CONFIG_FILE_NAME)
@@ -114,7 +118,13 @@ object ActiveConfigManager {
             }
             val finalQuotes = if (quotes.isEmpty()) PreferencesRepository.DEFAULT_QUOTES else quotes
 
-            Config(blocked, schedule, uninstallProtection, finalQuotes)
+            val themeStyle = try {
+                AppThemeStyle.valueOf(json.optString("themeStyle", AppThemeStyle.MONOCHROME.name))
+            } catch (_: Exception) {
+                AppThemeStyle.MONOCHROME
+            }
+
+            Config(blocked, schedule, uninstallProtection, finalQuotes, themeStyle)
         } catch (e: Exception) {
             Log.e(TAG, "Error reading active config", e)
             Config(

@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,9 +40,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -54,18 +57,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.ActiveEmerald
+import com.example.appblocker.ui.theme.AppThemeStyle
 import com.example.appblocker.ui.theme.BlockedRose
+import kotlinx.coroutines.launch
 
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import com.example.appblocker.service.FocusGuardDeviceAdminReceiver
 
 @Composable
-fun PermissionSetupScreen() {
+fun PermissionSetupScreen(
+    preferencesRepository: PreferencesRepository
+) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val currentThemeStyle by preferencesRepository.themeStyleFlow.collectAsState(initial = AppThemeStyle.MONOCHROME)
     var isUsageAccessEnabled by remember { mutableStateOf(false) }
     var isOverlayEnabled by remember { mutableStateOf(false) }
     var isDeviceAdminEnabled by remember { mutableStateOf(false) }
@@ -105,8 +115,85 @@ fun PermissionSetupScreen() {
     ) {
         ScreenHeader(
             title = "Permissions & Setup",
-            subtitle = "Payment-safe protections to enforce your focus schedule and block uninstallation."
+            subtitle = "Payment-safe protections, appearance theme, and uninstall lock."
         )
+
+        // Theme Selector Card (Monochrome vs Emerald)
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = "App Theme",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Follows your system Light (White) / Dark (Black) mode.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    listOf(
+                        AppThemeStyle.MONOCHROME to "Monochrome",
+                        AppThemeStyle.EMERALD to "Emerald"
+                    ).forEach { (style, label) ->
+                        val isSelected = currentThemeStyle == style
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    coroutineScope.launch {
+                                        preferencesRepository.setThemeStyle(style)
+                                    }
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp, horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(
+                                            if (style == AppThemeStyle.EMERALD) ActiveEmerald else if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            shape = CircleShape
+                                        )
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = label,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // Permission Card 1: Usage Access (Payment-Safe App Detection)
         PermissionCard(

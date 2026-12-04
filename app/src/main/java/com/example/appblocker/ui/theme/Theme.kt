@@ -11,7 +11,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val DarkColorScheme = darkColorScheme(
+enum class AppThemeStyle {
+    MONOCHROME,
+    EMERALD
+}
+
+private val DarkMonoColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkOnPrimary,
     secondary = DarkSurfaceElevated,
@@ -29,7 +34,7 @@ private val DarkColorScheme = darkColorScheme(
     onError = DarkTextPrimary
 )
 
-private val LightColorScheme = lightColorScheme(
+private val LightMonoColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = LightOnPrimary,
     secondary = LightSurfaceElevated,
@@ -47,12 +52,26 @@ private val LightColorScheme = lightColorScheme(
     onError = LightOnPrimary
 )
 
+private val DarkEmeraldColorScheme = DarkMonoColorScheme.copy(
+    primary = EmeraldDarkPrimary,
+    onPrimary = EmeraldDarkOnPrimary
+)
+
+private val LightEmeraldColorScheme = LightMonoColorScheme.copy(
+    primary = EmeraldLightPrimary,
+    onPrimary = EmeraldLightOnPrimary
+)
+
 @Composable
 fun AppBlockerTheme(
+    themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = when (themeStyle) {
+        AppThemeStyle.MONOCHROME -> if (darkTheme) DarkMonoColorScheme else LightMonoColorScheme
+        AppThemeStyle.EMERALD -> if (darkTheme) DarkEmeraldColorScheme else LightEmeraldColorScheme
+    }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

@@ -282,7 +282,7 @@ fun HomeScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = if (isCurrentlyActive) BlockedRose else MaterialTheme.colorScheme.primary
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -291,8 +291,9 @@ fun HomeScreen(
 
         // Uninstall & Tamper Protection Card
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -345,7 +346,7 @@ fun HomeScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = if (isCurrentlyActive && uninstallProtection) BlockedRose else MaterialTheme.colorScheme.primary
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
