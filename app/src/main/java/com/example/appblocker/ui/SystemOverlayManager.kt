@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -31,9 +32,8 @@ import com.example.appblocker.util.TimeScheduleValidator
 import kotlin.random.Random
 
 /**
- * Displays a modern, serene full-screen TYPE_APPLICATION_OVERLAY directly via WindowManager.
- * Bypasses OEM background activity launch blocks (e.g. ColorOS BAL_BLOCK) while keeping
- * the `:interceptor` process lightweight and free of Accessibility permissions.
+ * Displays a full-screen Monochrome TYPE_APPLICATION_OVERLAY directly via WindowManager,
+ * adapting automatically to the device's Light (White) / Dark (Black) system mode.
  */
 class SystemOverlayManager(private val context: Context) {
 
@@ -49,6 +49,11 @@ class SystemOverlayManager(private val context: Context) {
 
     val isShowing: Boolean
         get() = overlayView != null
+
+    private fun isDarkMode(): Boolean {
+        val nightMask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return nightMask == Configuration.UI_MODE_NIGHT_YES
+    }
 
     fun show(
         packageName: String,
@@ -77,7 +82,7 @@ class SystemOverlayManager(private val context: Context) {
                     "Your attention is your most valuable asset."
                 }
 
-                val view = buildOverlayView(appName, timeRemaining, quote)
+                val view = buildOverlayView(appName, timeRemaining, quote, isDarkMode())
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -93,7 +98,7 @@ class SystemOverlayManager(private val context: Context) {
                 windowManager.addView(view, params)
                 overlayView = view
                 currentBlockedPackage = packageName
-                Log.d(TAG, "Displayed system overlay for $packageName")
+                Log.d(TAG, "Displayed system overlay for $packageName (dark=${isDarkMode()})")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to display system overlay", e)
             }
@@ -154,8 +159,21 @@ class SystemOverlayManager(private val context: Context) {
     private fun buildOverlayView(
         appName: String,
         timeRemaining: String,
-        quote: String
+        quote: String,
+        isDark: Boolean
     ): View {
+        val bgHex = if (isDark) "#FA000000" else "#FAFFFFFF"
+        val cardHex = if (isDark) "#121214" else "#F4F4F5"
+        val borderHex = if (isDark) "#27272A" else "#E4E4E7"
+        val primaryTextHex = if (isDark) "#FAFAFA" else "#09090B"
+        val secondaryTextHex = if (isDark) "#A1A1AA" else "#52525B"
+        val mutedTextHex = "#71717A"
+        val pillBgHex = if (isDark) "#3F1D1D" else "#FEF2F2"
+        val pillBorderHex = if (isDark) "#7F1D1D" else "#FECACA"
+        val pillTextHex = if (isDark) "#FCA5A5" else "#DC2626"
+        val btnBgHex = if (isDark) "#FAFAFA" else "#18181B"
+        val btnTextHex = if (isDark) "#09090B" else "#FFFFFF"
+
         val root = object : LinearLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
@@ -167,7 +185,7 @@ class SystemOverlayManager(private val context: Context) {
         }.apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#FA090D16"))
+            setBackgroundColor(Color.parseColor(bgHex))
             setPadding(dp(28), dp(48), dp(28), dp(48))
             isFocusable = true
             isFocusableInTouchMode = true
@@ -176,7 +194,6 @@ class SystemOverlayManager(private val context: Context) {
             translationY = dp(20).toFloat()
         }
 
-        // Smooth entrance animation
         root.animate()
             .alpha(1f)
             .translationY(0f)
@@ -187,15 +204,15 @@ class SystemOverlayManager(private val context: Context) {
         // 1. Top status pill
         val badge = TextView(context).apply {
             text = "●  FOCUS SESSION ACTIVE"
-            setTextColor(Color.parseColor("#A5B4FC"))
+            setTextColor(Color.parseColor(pillTextHex))
             textSize = 11.5f
             letterSpacing = 0.08f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(8), dp(16), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#162038"))
-                setStroke(dp(1), Color.parseColor("#2A3A5C"))
+                setColor(Color.parseColor(pillBgHex))
+                setStroke(dp(1), Color.parseColor(pillBorderHex))
                 cornerRadius = dp(24).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -207,8 +224,8 @@ class SystemOverlayManager(private val context: Context) {
         }
         root.addView(badge)
 
-        // 2. Animated FocusGuard Shield + Breathing Halo View
-        val emblemView = BreathingShieldView(context).apply {
+        // 2. Animated FocusGuard Monochrome Shield + Breathing Halo View
+        val emblemView = BreathingShieldView(context, isDark).apply {
             layoutParams = LinearLayout.LayoutParams(dp(120), dp(120)).apply {
                 bottomMargin = dp(24)
             }
@@ -230,7 +247,7 @@ class SystemOverlayManager(private val context: Context) {
         // 3. Clear, calm blocked-app header
         val title = TextView(context).apply {
             text = "$appName is paused"
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor(primaryTextHex))
             textSize = 27f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -245,7 +262,7 @@ class SystemOverlayManager(private val context: Context) {
 
         val subtitle = TextView(context).apply {
             text = "Unlocks in $timeRemaining  •  Stay intentional"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor(secondaryTextHex))
             textSize = 14.5f
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
@@ -262,8 +279,8 @@ class SystemOverlayManager(private val context: Context) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(22), dp(22), dp(22))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#111827"))
-                setStroke(dp(1), Color.parseColor("#1F2937"))
+                setColor(Color.parseColor(cardHex))
+                setStroke(dp(1), Color.parseColor(borderHex))
                 cornerRadius = dp(20).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -276,7 +293,7 @@ class SystemOverlayManager(private val context: Context) {
 
         val quoteMark = TextView(context).apply {
             text = "“"
-            setTextColor(Color.parseColor("#818CF8"))
+            setTextColor(Color.parseColor(secondaryTextHex))
             textSize = 28f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -286,7 +303,7 @@ class SystemOverlayManager(private val context: Context) {
 
         val quoteText = TextView(context).apply {
             text = quote
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor(primaryTextHex))
             textSize = 15.5f
             setLineSpacing(dp(4).toFloat(), 1.15f)
             setTypeface(null, Typeface.ITALIC)
@@ -295,19 +312,17 @@ class SystemOverlayManager(private val context: Context) {
         quoteContainer.addView(quoteText)
         root.addView(quoteContainer)
 
-        // 5. Primary Action Button
+        // 5. Primary Monochrome Action Button
         val homeButton = Button(context).apply {
             text = "Return to Home"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor(btnTextHex))
             textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
             isAllCaps = false
             stateListAnimator = null
             setPadding(dp(24), dp(16), dp(24), dp(16))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#6366F1"), Color.parseColor("#4F46E5"))
-            ).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(btnBgHex))
                 cornerRadius = dp(16).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -324,7 +339,7 @@ class SystemOverlayManager(private val context: Context) {
 
         val footerHint = TextView(context).apply {
             text = "Take a breath. Your attention is worth protecting."
-            setTextColor(Color.parseColor("#64748B"))
+            setTextColor(Color.parseColor(mutedTextHex))
             textSize = 12.5f
             gravity = Gravity.CENTER
         }
@@ -335,9 +350,9 @@ class SystemOverlayManager(private val context: Context) {
 
     /**
      * Lightweight Canvas view rendering the FocusGuard Shield emblem with a subtle
-     * breathing halo ring.
+     * monochrome breathing halo ring.
      */
-    private class BreathingShieldView(context: Context) : View(context) {
+    private class BreathingShieldView(context: Context, private val isDark: Boolean) : View(context) {
         var pulseProgress: Float = 0f
 
         private val outerHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -349,7 +364,7 @@ class SystemOverlayManager(private val context: Context) {
         }
         private val shieldFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.parseColor("#162038")
+            color = Color.parseColor(if (isDark) "#121214" else "#F4F4F5")
         }
         private val shieldStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -358,11 +373,11 @@ class SystemOverlayManager(private val context: Context) {
         }
         private val aperturePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = Color.parseColor("#F8FAFC")
+            color = Color.parseColor(if (isDark) "#FAFAFA" else "#18181B")
         }
         private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.parseColor("#22D3EE")
+            color = Color.parseColor(if (isDark) "#FAFAFA" else "#18181B")
         }
         private val shieldPath = Path()
 
@@ -373,18 +388,17 @@ class SystemOverlayManager(private val context: Context) {
             val cx = w / 2f
             val cy = h / 2f
 
-            // Breathing halo
+            val haloRgb = if (isDark) 250 else 24
             val haloRadius = (w * 0.36f) + (w * 0.11f * pulseProgress)
-            val haloAlpha = (28 + (36 * (1f - pulseProgress))).toInt()
-            outerHaloPaint.color = Color.argb(haloAlpha, 99, 102, 241)
+            val haloAlpha = (18 + (28 * (1f - pulseProgress))).toInt()
+            outerHaloPaint.color = Color.argb(haloAlpha, haloRgb, haloRgb, haloRgb)
             canvas.drawCircle(cx, cy, haloRadius, outerHaloPaint)
 
             val ringRadius = (w * 0.33f) + (w * 0.06f * pulseProgress)
-            val ringAlpha = (50 + (70 * (1f - pulseProgress))).toInt()
-            innerRingPaint.color = Color.argb(ringAlpha, 34, 211, 238)
+            val ringAlpha = (36 + (54 * (1f - pulseProgress))).toInt()
+            innerRingPaint.color = Color.argb(ringAlpha, haloRgb, haloRgb, haloRgb)
             canvas.drawCircle(cx, cy, ringRadius, innerRingPaint)
 
-            // Shield geometry centered
             val sw = w * 0.44f
             val sh = h * 0.48f
             val left = cx - sw / 2f
@@ -414,17 +428,16 @@ class SystemOverlayManager(private val context: Context) {
             shieldStrokePaint.strokeWidth = w * 0.032f
             shieldStrokePaint.shader = LinearGradient(
                 left, top, right, bottom,
-                intArrayOf(
-                    Color.parseColor("#A5B4FC"),
-                    Color.parseColor("#6366F1"),
-                    Color.parseColor("#22D3EE")
-                ),
+                if (isDark) {
+                    intArrayOf(Color.parseColor("#FFFFFF"), Color.parseColor("#A1A1AA"))
+                } else {
+                    intArrayOf(Color.parseColor("#09090B"), Color.parseColor("#52525B"))
+                },
                 null,
                 Shader.TileMode.CLAMP
             )
             canvas.drawPath(shieldPath, shieldStrokePaint)
 
-            // Aperture ring + core dot
             aperturePaint.strokeWidth = w * 0.026f
             canvas.drawCircle(cx, cy - h * 0.01f, w * 0.085f, aperturePaint)
             canvas.drawCircle(cx, cy - h * 0.01f, w * 0.034f, corePaint)

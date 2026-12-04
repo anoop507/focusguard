@@ -60,14 +60,7 @@ import com.example.appblocker.data.repository.AppRepository
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.BlockedRose
-import com.example.appblocker.ui.theme.BorderSubtle
 import com.example.appblocker.util.TimeScheduleValidator
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.SurfaceElevated
-import com.example.appblocker.ui.theme.TextMuted
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
 @Composable
@@ -118,12 +111,12 @@ fun AppSelectionScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Search installed apps...", color = TextMuted) },
+            placeholder = { Text("Search installed apps...", color = MaterialTheme.colorScheme.outlineVariant) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = null,
-                    tint = TextMuted
+                    tint = MaterialTheme.colorScheme.outlineVariant
                 )
             },
             trailingIcon = {
@@ -132,7 +125,7 @@ fun AppSelectionScreen(
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Clear",
-                            tint = TextMuted
+                            tint = MaterialTheme.colorScheme.outlineVariant
                         )
                     }
                 }
@@ -140,12 +133,12 @@ fun AppSelectionScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = SurfaceDark,
-                unfocusedContainerColor = SurfaceDark,
-                focusedBorderColor = PrimaryIndigo,
-                unfocusedBorderColor = SurfaceElevated,
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                focusedTextColor = MaterialTheme.colorScheme.onBackground,
+                unfocusedTextColor = MaterialTheme.colorScheme.onBackground
             ),
             singleLine = true
         )
@@ -162,18 +155,18 @@ fun AppSelectionScreen(
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = SurfaceElevated)
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Icon(
                 imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
-                tint = PrimaryIndigo,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Select Default Social Apps (Instagram, YouTube, etc.)",
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -186,7 +179,7 @@ fun AppSelectionScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = PrimaryIndigo)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
             val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule())
@@ -233,11 +226,11 @@ fun AppItemRow(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isBlocked) SurfaceElevated else SurfaceDark
+            containerColor = if (isBlocked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(
             1.dp,
-            if (isBlocked) PrimaryIndigo.copy(alpha = 0.4f) else BorderSubtle
+            if (isBlocked) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -275,7 +268,7 @@ fun AppItemRow(
                 Text(
                     text = app.appName,
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -284,7 +277,7 @@ fun AppItemRow(
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.outlineVariant,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -308,12 +301,12 @@ fun DefaultAppIconBadge(appName: String) {
     Box(
         modifier = Modifier
             .size(42.dp)
-            .background(SurfaceElevated, shape = CircleShape),
+            .background(MaterialTheme.colorScheme.surfaceVariant, shape = CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = appName.take(1).uppercase(),
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp
         )

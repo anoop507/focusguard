@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -30,22 +29,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.appblocker.ui.theme.AccentCyan
-import com.example.appblocker.ui.theme.BorderSubtle
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.PrimaryLight
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 
 /**
- * Minimalist Shield + Focus Aperture brand mark matching the FocusGuard launcher icon.
+ * Minimalist Monochrome Shield + Focus Aperture brand mark adapting to Light/Dark theme.
  */
 @Composable
 fun FocusGuardBrandIcon(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val surface = MaterialTheme.colorScheme.surface
+    val secondaryText = MaterialTheme.colorScheme.onSurfaceVariant
+
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
@@ -74,13 +70,13 @@ fun FocusGuardBrandIcon(
 
         drawPath(
             path = shieldPath,
-            color = Color(0xFF162038)
+            color = surface
         )
 
         drawPath(
             path = shieldPath,
             brush = Brush.linearGradient(
-                colors = listOf(PrimaryLight, PrimaryIndigo, AccentCyan),
+                colors = listOf(primary, secondaryText),
                 start = Offset(0f, 0f),
                 end = Offset(w, h)
             ),
@@ -93,7 +89,7 @@ fun FocusGuardBrandIcon(
 
         // Focus aperture ring
         drawCircle(
-            color = TextPrimary,
+            color = primary,
             radius = w * 0.20f,
             center = Offset(cx, cy * 0.96f),
             style = Stroke(width = w * 0.065f)
@@ -101,7 +97,7 @@ fun FocusGuardBrandIcon(
 
         // Focus core dot
         drawCircle(
-            color = AccentCyan,
+            color = primary,
             radius = w * 0.08f,
             center = Offset(cx, cy * 0.96f)
         )
@@ -123,7 +119,7 @@ fun ScreenHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.5).sp
             )
@@ -131,7 +127,7 @@ fun ScreenHeader(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (trailing != null) {
@@ -143,8 +139,8 @@ fun ScreenHeader(
 @Composable
 fun PremiumCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = SurfaceDark,
-    borderColor: Color = BorderSubtle,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color = MaterialTheme.colorScheme.outline,
     cornerRadius: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {

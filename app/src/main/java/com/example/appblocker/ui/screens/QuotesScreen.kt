@@ -48,13 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.theme.BlockedRose
-import com.example.appblocker.ui.theme.BorderSubtle
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.SurfaceElevated
-import com.example.appblocker.ui.theme.TextMuted
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
 @Composable
@@ -74,13 +67,13 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(PrimaryIndigo.copy(alpha = 0.15f), shape = CircleShape),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), shape = CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.SelfImprovement,
                     contentDescription = null,
-                    tint = PrimaryIndigo,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -89,13 +82,13 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                 Text(
                     text = "Mindfulness & Quotes",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Displayed when you try to open restricted apps",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -105,14 +98,14 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
         // Add Custom Quote Card
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Add Your Personal Motivational Reminder",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -125,19 +118,19 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                     placeholder = {
                         Text(
                             "e.g. Remember why you started! Or: Breathe and get back to reading.",
-                            color = TextMuted,
+                            color = MaterialTheme.colorScheme.outlineVariant,
                             fontSize = 14.sp
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = SurfaceElevated,
-                        unfocusedContainerColor = SurfaceElevated,
-                        focusedBorderColor = PrimaryIndigo,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        focusedTextColor = MaterialTheme.colorScheme.onBackground,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onBackground
                     ),
                     maxLines = 3
                 )
@@ -156,7 +149,7 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                     enabled = newQuoteText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -170,7 +163,7 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
         Text(
             text = "Active Quotes Pool (${allQuotes.size})",
             style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
@@ -186,10 +179,10 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
 
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(
                         1.dp,
-                        if (isCustom) PrimaryIndigo.copy(alpha = 0.4f) else BorderSubtle
+                        if (isCustom) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -202,7 +195,7 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                         Icon(
                             imageVector = Icons.Default.FormatQuote,
                             contentDescription = null,
-                            tint = if (isCustom) PrimaryIndigo else TextMuted,
+                            tint = if (isCustom) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                             modifier = Modifier.size(24.dp)
                         )
 
@@ -212,7 +205,7 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                             Text(
                                 text = quote,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 fontStyle = FontStyle.Italic,
                                 lineHeight = 20.sp
                             )
@@ -221,7 +214,7 @@ fun QuotesScreen(preferencesRepository: PreferencesRepository) {
                                 Text(
                                     text = "Your Personal Reminder",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = PrimaryIndigo,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )

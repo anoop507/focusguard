@@ -58,12 +58,6 @@ import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
-import com.example.appblocker.ui.theme.BorderSubtle
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.TextMuted
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -168,15 +162,15 @@ fun PermissionSetupScreen() {
         // Permission Card 4: Background Pop-up Windows (OnePlus / ColorOS / MIUI)
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-            border = BorderStroke(1.dp, BorderSubtle),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
                     text = "Background Pop-up Windows (OnePlus / Oppo)",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -184,7 +178,7 @@ fun PermissionSetupScreen() {
                 Text(
                     text = "Allows FocusGuard to kick you out of Device Admin & Uninstall screens during strict mode (rest of Settings still works). Tap Open App Info → Permissions → Display pop-up windows while running in the background → Allow.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -201,7 +195,7 @@ fun PermissionSetupScreen() {
                 ) {
                     Text(
                         text = "Open App Info",
-                        color = PrimaryIndigo,
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -211,13 +205,13 @@ fun PermissionSetupScreen() {
         // Informational tip about battery optimization
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Pro Tip for Stability",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -225,7 +219,7 @@ fun PermissionSetupScreen() {
                 Text(
                     text = "In your phone's App Info for FocusGuard, set Battery to 'Unrestricted' so Android doesn't put the app to sleep while you are resting.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
             }
         }
@@ -242,10 +236,10 @@ fun PermissionCard(
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             1.dp,
-            if (isGranted) ActiveEmerald.copy(alpha = 0.35f) else BorderSubtle
+            if (isGranted) ActiveEmerald.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outline
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -258,7 +252,7 @@ fun PermissionCard(
                     modifier = Modifier
                         .size(44.dp)
                         .background(
-                            if (isGranted) ActiveEmerald.copy(alpha = 0.15f) else PrimaryIndigo.copy(alpha = 0.15f),
+                            if (isGranted) ActiveEmerald.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -266,7 +260,7 @@ fun PermissionCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (isGranted) ActiveEmerald else PrimaryIndigo,
+                        tint = if (isGranted) ActiveEmerald else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -277,7 +271,7 @@ fun PermissionCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -302,7 +296,7 @@ fun PermissionCard(
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -312,7 +306,7 @@ fun PermissionCard(
                     onClick = onGrantClick,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
                     Text(text = "Grant Permission", fontWeight = FontWeight.SemiBold)
                 }
@@ -322,7 +316,7 @@ fun PermissionCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(text = "Review in Settings", color = TextSecondary)
+                    Text(text = "Review in Settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

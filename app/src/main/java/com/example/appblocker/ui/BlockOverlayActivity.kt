@@ -68,14 +68,7 @@ import com.example.appblocker.data.repository.AppRepository
 import com.example.appblocker.ui.components.FocusGuardBrandIcon
 import com.example.appblocker.ui.components.PremiumCard
 import com.example.appblocker.ui.theme.AppBlockerTheme
-import com.example.appblocker.ui.theme.BackgroundDark
 import com.example.appblocker.ui.theme.BlockedRose
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.SurfaceElevated
-import com.example.appblocker.ui.theme.TextMuted
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 import com.example.appblocker.util.ActiveConfigManager
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.delay
@@ -187,7 +180,7 @@ fun BlockOverlayContent(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BackgroundDark.copy(alpha = 0.98f)
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.98f)
     ) {
         Column(
             modifier = Modifier
@@ -206,13 +199,13 @@ fun BlockOverlayContent(
                         scaleX = breathScale
                         scaleY = breathScale
                     }
-                    .background(PrimaryIndigo.copy(alpha = 0.14f), shape = CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), shape = CircleShape)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(80.dp)
-                        .background(PrimaryIndigo.copy(alpha = 0.12f), shape = CircleShape)
+                        .background(MaterialTheme.colorScheme.surface, shape = CircleShape)
                 ) {
                     FocusGuardBrandIcon(size = 48.dp)
                 }
@@ -223,7 +216,7 @@ fun BlockOverlayContent(
             Text(
                 text = "FOCUS SESSION ACTIVE",
                 style = MaterialTheme.typography.labelLarge,
-                color = com.example.appblocker.ui.theme.PrimaryLight,
+                color = BlockedRose,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.6.sp
             )
@@ -233,7 +226,7 @@ fun BlockOverlayContent(
             Text(
                 text = "$appName is paused",
                 style = MaterialTheme.typography.headlineLarge,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
@@ -247,7 +240,7 @@ fun BlockOverlayContent(
                     "Paused during your focus window"
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
@@ -265,14 +258,14 @@ fun BlockOverlayContent(
                             Icon(
                                 imageVector = Icons.Default.SelfImprovement,
                                 contentDescription = null,
-                                tint = PrimaryIndigo,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Mindful Pause",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = PrimaryIndigo,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -288,7 +281,7 @@ fun BlockOverlayContent(
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "Next Quote",
-                                tint = TextMuted,
+                                tint = MaterialTheme.colorScheme.outlineVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -299,7 +292,7 @@ fun BlockOverlayContent(
                     Text(
                         text = currentQuote,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontStyle = FontStyle.Italic,
                         lineHeight = 24.sp
                     )
@@ -315,7 +308,10 @@ fun BlockOverlayContent(
                     .fillMaxWidth()
                     .height(54.dp),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Icon(
                     imageVector = Icons.Default.Home,
@@ -335,7 +331,7 @@ fun BlockOverlayContent(
             Text(
                 text = "Take 3 deep breaths. Your goals are worth more than a feed.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextMuted,
+                color = MaterialTheme.colorScheme.outlineVariant,
                 textAlign = TextAlign.Center
             )
         }

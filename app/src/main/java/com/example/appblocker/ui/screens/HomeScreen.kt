@@ -70,13 +70,6 @@ import com.example.appblocker.service.BlockerMonitorService
 import com.example.appblocker.ui.components.FocusGuardBrandIcon
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
-import com.example.appblocker.ui.theme.BorderSubtle
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.SurfaceElevated
-import com.example.appblocker.ui.theme.TextMuted
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -156,30 +149,30 @@ fun HomeScreen(
                     Text(
                         text = "FocusGuard",
                         style = MaterialTheme.typography.headlineSmall,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp
                     )
                     Text(
                         text = "Intentional Focus Blocker",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             // Quick Status Pill
             Surface(
-                color = if (isCurrentlyActive) PrimaryIndigo.copy(alpha = 0.16f) else SurfaceElevated,
+                color = if (isCurrentlyActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(
                     1.dp,
-                    if (isCurrentlyActive) PrimaryIndigo.copy(alpha = 0.45f) else BorderSubtle
+                    if (isCurrentlyActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
                 )
             ) {
                 Text(
                     text = if (isCurrentlyActive) "● ACTIVE" else "STANDBY",
-                    color = if (isCurrentlyActive) com.example.appblocker.ui.theme.PrimaryLight else TextSecondary,
+                    color = if (isCurrentlyActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
                     letterSpacing = 0.8.sp,
@@ -191,10 +184,10 @@ fun HomeScreen(
         // Hero Status Card
         Card(
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(
                 1.dp,
-                if (isCurrentlyActive) PrimaryIndigo.copy(alpha = 0.4f) else BorderSubtle
+                if (isCurrentlyActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -204,7 +197,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(10.dp)
                             .background(
-                                if (isCurrentlyActive) PrimaryIndigo else ActiveEmerald,
+                                if (isCurrentlyActive) MaterialTheme.colorScheme.primary else ActiveEmerald,
                                 shape = CircleShape
                             )
                     )
@@ -212,7 +205,7 @@ fun HomeScreen(
                     Text(
                         text = if (isCurrentlyActive) "Focus Window Active" else "Focus Window Inactive",
                         style = MaterialTheme.typography.titleMedium,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -223,7 +216,7 @@ fun HomeScreen(
                     Text(
                         text = "Locked for ${TimeScheduleValidator.formatRemainingTime(timeRemaining)}",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Bold,
                         fontSize = 24.sp
                     )
@@ -231,13 +224,13 @@ fun HomeScreen(
                     Text(
                         text = "Unlocks automatically at ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
                         text = "Next block starts at ${TimeScheduleValidator.formatTime12Hour(schedule.startHour, schedule.startMinute)}",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 20.sp
                     )
@@ -245,7 +238,7 @@ fun HomeScreen(
                     Text(
                         text = "Runs until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -261,7 +254,7 @@ fun HomeScreen(
                         Text(
                             text = "Block Enforcement",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -270,7 +263,7 @@ fun HomeScreen(
                             else
                                 "Ready • Starts at ${TimeScheduleValidator.formatTime12Hour(schedule.startHour, schedule.startMinute)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isCurrentlyActive) com.example.appblocker.ui.theme.PrimaryLight else TextMuted,
+                            color = if (isCurrentlyActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                             fontSize = 12.sp
                         )
                     }
@@ -288,8 +281,8 @@ fun HomeScreen(
                             }
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = if (isCurrentlyActive) BlockedRose else PrimaryIndigo
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = if (isCurrentlyActive) BlockedRose else MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -299,7 +292,7 @@ fun HomeScreen(
         // Uninstall & Tamper Protection Card
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -313,14 +306,14 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Security,
                                 contentDescription = null,
-                                tint = if (uninstallProtection) ActiveEmerald else TextMuted,
+                                tint = if (uninstallProtection) ActiveEmerald else MaterialTheme.colorScheme.outlineVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Uninstall & Tamper Lock",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -334,7 +327,7 @@ fun HomeScreen(
                             else
                                 "Tamper protection disabled",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isCurrentlyActive && uninstallProtection) BlockedRose else if (uninstallProtection) TextSecondary else TextMuted,
+                            color = if (isCurrentlyActive && uninstallProtection) BlockedRose else if (uninstallProtection) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outlineVariant,
                             fontSize = 12.sp
                         )
                     }
@@ -351,8 +344,8 @@ fun HomeScreen(
                             }
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = if (isCurrentlyActive && uninstallProtection) BlockedRose else PrimaryIndigo
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = if (isCurrentlyActive && uninstallProtection) BlockedRose else MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -371,7 +364,7 @@ fun HomeScreen(
                             context.startActivity(intent)
                         },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -426,7 +419,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = "Tap here to grant Usage Access so selected apps can be blocked without affecting payment apps.",
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
                     }
@@ -477,7 +470,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = "Tap here to activate Device Admin so the app cannot be uninstalled from your home screen.",
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
                     }
@@ -494,7 +487,7 @@ fun HomeScreen(
         Text(
             text = "Controls & Content",
             style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Bold
         )
 
@@ -502,7 +495,7 @@ fun HomeScreen(
             title = "Mindfulness & Quotes",
             subtitle = "${quotes.size} quotes active • Add personal reminders",
             icon = Icons.Default.FormatQuote,
-            iconTint = PrimaryIndigo,
+            iconTint = MaterialTheme.colorScheme.primary,
             onClick = onNavigateToQuotes
         )
 
@@ -544,19 +537,19 @@ fun HomeScreen(
                 Text(
                     text = "You requested unbreakable protection. FocusGuard cannot be turned off and apps cannot be unblocked until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}.\n\nTake a deep breath and stay focused on what truly matters.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp
                 )
             },
             confirmButton = {
                 Button(
                     onClick = { showStrictLockedDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
                     Text("I Understand, Stay Focused")
                 }
             },
-            containerColor = SurfaceDark
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 }
@@ -566,13 +559,13 @@ fun NavActionCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    iconTint: Color = PrimaryIndigo,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-        border = BorderStroke(1.dp, BorderSubtle),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -603,14 +596,14 @@ fun NavActionCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
             }
@@ -618,7 +611,7 @@ fun NavActionCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = TextMuted
+                tint = MaterialTheme.colorScheme.outlineVariant
             )
         }
     }

@@ -53,13 +53,6 @@ import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.ActiveEmerald
 import com.example.appblocker.ui.theme.BlockedRose
-import com.example.appblocker.ui.theme.BorderSubtle
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.SurfaceDark
-import com.example.appblocker.ui.theme.SurfaceElevated
-import com.example.appblocker.ui.theme.TextMuted
-import com.example.appblocker.ui.theme.TextPrimary
-import com.example.appblocker.ui.theme.TextSecondary
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.launch
 
@@ -89,8 +82,8 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
         // Master Enable Card
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-            border = BorderStroke(1.dp, BorderSubtle),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -104,7 +97,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                     Text(
                         text = "Schedule Enforcement",
                         style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -116,7 +109,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         else
                             "Temporarily paused",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (isCurrentlyActive) BlockedRose else if (schedule.isEnabled) ActiveEmerald else TextMuted
+                        color = if (isCurrentlyActive) BlockedRose else if (schedule.isEnabled) ActiveEmerald else MaterialTheme.colorScheme.outlineVariant
                     )
                 }
                 Switch(
@@ -131,8 +124,8 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = if (isCurrentlyActive) BlockedRose else PrimaryIndigo
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = if (isCurrentlyActive) BlockedRose else MaterialTheme.colorScheme.primary
                     )
                 )
             }
@@ -141,15 +134,15 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
         // Time Windows Card
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-            border = BorderStroke(1.dp, BorderSubtle),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
                     text = "Time Window",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -223,7 +216,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SurfaceElevated, shape = RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp))
                         .padding(14.dp)
                 ) {
                     Text(
@@ -233,7 +226,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                             "☀️ Daytime Schedule: Apps will be blocked from ${TimeScheduleValidator.formatTime12Hour(schedule.startHour, schedule.startMinute)} to ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 20.sp
                     )
                 }
@@ -243,14 +236,14 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
         // Days of the week selection
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
                     text = "Active Days",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -267,7 +260,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                             modifier = Modifier
                                 .size(42.dp)
                                 .background(
-                                    if (isSelected) PrimaryIndigo else SurfaceElevated,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                     shape = CircleShape
                                 )
                                 .clickable {
@@ -287,7 +280,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         ) {
                             Text(
                                 text = dayNames[index],
-                                color = if (isSelected) TextPrimary else TextSecondary,
+                                color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -300,7 +293,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
         // Strict Mode
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -314,14 +307,14 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                     Text(
                         text = "Strict Mode",
                         style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Disallows pausing or modifying apps during an active lock session.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextMuted
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
                 Switch(
@@ -336,7 +329,7 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                         checkedTrackColor = BlockedRose
                     )
                 )
@@ -358,19 +351,19 @@ fun ScheduleScreen(preferencesRepository: PreferencesRepository) {
                 Text(
                     text = "A focus session is currently active until ${TimeScheduleValidator.formatTime12Hour(schedule.endHour, schedule.endMinute)}.\n\nTo ensure ironclad discipline, schedule hours and active days cannot be shortened or modified while locked.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp
                 )
             },
             confirmButton = {
                 Button(
                     onClick = { showFrozenDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
                     Text("Understood")
                 }
             },
-            containerColor = SurfaceDark
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 }
@@ -385,7 +378,7 @@ fun TimeSelectorBox(
 ) {
     Box(
         modifier = modifier
-            .background(SurfaceElevated, shape = RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp))
             .clickable { onClick() }
             .padding(14.dp)
     ) {
@@ -394,14 +387,14 @@ fun TimeSelectorBox(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = PrimaryIndigo,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
             }
@@ -409,7 +402,7 @@ fun TimeSelectorBox(
             Text(
                 text = timeFormatted,
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp
             )

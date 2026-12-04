@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -41,11 +42,6 @@ import com.example.appblocker.ui.screens.PermissionSetupScreen
 import com.example.appblocker.ui.screens.QuotesScreen
 import com.example.appblocker.ui.screens.ScheduleScreen
 import com.example.appblocker.ui.theme.AppBlockerTheme
-import com.example.appblocker.ui.theme.BackgroundDark
-import com.example.appblocker.ui.theme.BorderSubtle
-import com.example.appblocker.ui.theme.PrimaryLight
-import com.example.appblocker.ui.theme.PrimaryIndigo
-import com.example.appblocker.ui.theme.TextMuted
 
 enum class AppTab(val label: String) {
     HOME("Home"),
@@ -90,12 +86,12 @@ fun MainAppScaffold(preferencesRepository: PreferencesRepository) {
     )
 
     Scaffold(
-        containerColor = BackgroundDark,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Column {
-                HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                 NavigationBar(
-                    containerColor = Color(0xFF0D1321),
+                    containerColor = MaterialTheme.colorScheme.background,
                     tonalElevation = 0.dp
                 ) {
                     navItems.forEach { (tab, icon) ->
@@ -112,11 +108,11 @@ fun MainAppScaffold(preferencesRepository: PreferencesRepository) {
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PrimaryLight,
-                                selectedTextColor = PrimaryLight,
-                                unselectedIconColor = TextMuted,
-                                unselectedTextColor = TextMuted,
-                                indicatorColor = PrimaryIndigo.copy(alpha = 0.16f)
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.outlineVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.outlineVariant,
+                                indicatorColor = MaterialTheme.colorScheme.surfaceVariant
                             )
                         )
                     }
@@ -128,7 +124,7 @@ fun MainAppScaffold(preferencesRepository: PreferencesRepository) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(BackgroundDark)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             Crossfade(
                 targetState = selectedTab,
