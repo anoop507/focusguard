@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android Release APK
 
 on:
   push:
@@ -27,20 +27,20 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Run Unit Tests & Build Debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+      - name: Run Unit Tests & Build Release APK
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK Artifact
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FocusGuard-App-Debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: FocusGuard-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish to GitHub Release
         if: github.ref == 'refs/heads/main'
         run: |
-          gh release create v1.1.0 app/build/outputs/apk/debug/app-debug.apk --title "v1.1.0 - Hammer-Proof & Uninstall-Proof FocusGuard" --notes "FocusGuard v1.1.0 with hammer-proof app blocking, anti-tamper interception against launcher uninstalls, deep node inspection, and Device Administrator OS-level lock." || gh release upload v1.1.0 app/build/outputs/apk/debug/app-debug.apk --clobber
+          gh release upload v1.3.0 app/build/outputs/apk/release/app-release.apk --clobber || gh release create v1.3.0 app/build/outputs/apk/release/app-release.apk --title "v1.3.0: Minimalist Monochrome & Emerald UI (Release Build)" --notes "FocusGuard v1.3.0 Release APK with R8 code/resource shrinking and adaptive Light/Dark Monochrome & Emerald themes."
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
