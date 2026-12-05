@@ -154,7 +154,7 @@ fun HomeScreen(
                         letterSpacing = (-0.5).sp
                     )
                     Text(
-                        text = "Intentional Focus Blocker",
+                        text = "Stay Focused",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
