@@ -13,6 +13,8 @@ import com.example.appblocker.data.model.BlockSchedule
 import com.example.appblocker.ui.theme.AppThemeStyle
 import com.example.appblocker.util.TimeScheduleValidator
 import com.example.appblocker.util.ActiveConfigManager
+import com.example.appblocker.util.SemiStrictPassManager
+import org.json.JSONObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +44,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_CUSTOM_QUOTES = stringSetPreferencesKey("custom_quotes")
         private val KEY_UNINSTALL_PROTECTION = booleanPreferencesKey("uninstall_protection")
         private val KEY_THEME_STYLE = stringPreferencesKey("theme_style")
+        private val KEY_SEMI_STRICT_CONFIGS = stringPreferencesKey("semi_strict_configs")
 
         // Default apps to suggest blocking
         val DEFAULT_BLOCKED_PACKAGES = setOf(
@@ -123,10 +126,73 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    private fun parseSemiStrictMap(raw: String?): Map<String, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val json = JSONObject(raw)
+            val result = mutableMapOf<String, Int>()
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next()
+                result[pkg] = json.optInt(pkg, 5).coerceIn(
+                    SemiStrictPassManager.MIN_DURATION_MINUTES,
+                    SemiStrictPassManager.MAX_DURATION_MINUTES
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    val semiStrictConfigsFlow: Flow<Map<String, Int>> = context.dataStore.data.map { prefs ->
+        parseSemiStrictMap(prefs[KEY_SEMI_STRICT_CONFIGS])
+    }
+
     suspend fun setThemeStyle(style: AppThemeStyle) {
         context.dataStore.edit { prefs ->
             prefs[KEY_THEME_STYLE] = style.name
         }
+    }
+
+    suspend fun setAppSemiStrict(
+        packageName: String,
+        enabled: Boolean,
+        durationMinutes: Int = 5
+    ): Boolean {
+        var allowed = true
+        val clampedMinutes = durationMinutes.coerceIn(
+            SemiStrictPassManager.MIN_DURATION_MINUTES,
+            SemiStrictPassManager.MAX_DURATION_MINUTES
+        )
+        context.dataStore.edit { prefs ->
+            val currentSchedule = parseSchedule(prefs)
+            val currentMap = parseSemiStrictMap(prefs[KEY_SEMI_STRICT_CONFIGS]).toMutableMap()
+            val locked = isStrictLocked(currentSchedule)
+
+            if (locked) {
+                val existingMins = currentMap[packageName]
+                // During active strict mode: cannot downgrade a full-strict app to semi-strict,
+                // and cannot increase semi-strict duration. Tightening (decreasing mins or switching to full strict) is allowed.
+                if (enabled && (existingMins == null || clampedMinutes > existingMins)) {
+                    allowed = false
+                    return@edit
+                }
+            }
+
+            if (enabled) {
+                currentMap[packageName] = clampedMinutes
+            } else {
+                currentMap.remove(packageName)
+            }
+
+            val json = JSONObject()
+            for ((pkg, mins) in currentMap) {
+                json.put(pkg, mins)
+            }
+            prefs[KEY_SEMI_STRICT_CONFIGS] = json.toString()
+        }
+        return allowed
     }
 
     // Hot state flow for low-latency queries from AccessibilityService
@@ -156,14 +222,30 @@ class PreferencesRepository(private val context: Context) {
 
     init {
         applicationScope.launch {
-            combine(
+            val coreFlow = combine(
                 blockedPackagesFlow,
                 scheduleFlow,
-                uninstallProtectionFlow,
+                uninstallProtectionFlow
+            ) { blocked, sched, protect ->
+                Triple(blocked, sched, protect)
+            }
+            val uiAndSemiFlow = combine(
                 allQuotesFlow,
-                themeStyleFlow
-            ) { blocked, sched, protect, quotes, theme ->
-                ActiveConfigManager.writeConfig(context, blocked, sched, protect, quotes, theme)
+                themeStyleFlow,
+                semiStrictConfigsFlow
+            ) { quotes, theme, semiStrict ->
+                Triple(quotes, theme, semiStrict)
+            }
+            combine(coreFlow, uiAndSemiFlow) { (blocked, sched, protect), (quotes, theme, semiStrict) ->
+                ActiveConfigManager.writeConfig(
+                    context = context,
+                    blockedPackages = blocked,
+                    schedule = sched,
+                    uninstallProtection = protect,
+                    quotes = quotes,
+                    themeStyle = theme,
+                    semiStrictApps = semiStrict
+                )
             }.collect()
         }
     }

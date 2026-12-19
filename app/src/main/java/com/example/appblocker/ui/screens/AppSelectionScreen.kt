@@ -5,6 +5,7 @@ import android.graphics.drawable.Drawable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,11 +30,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -60,6 +63,7 @@ import com.example.appblocker.data.repository.AppRepository
 import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.components.ScreenHeader
 import com.example.appblocker.ui.theme.BlockedRose
+import com.example.appblocker.util.SemiStrictPassManager
 import com.example.appblocker.util.TimeScheduleValidator
 import kotlinx.coroutines.launch
 
@@ -186,6 +190,7 @@ fun AppSelectionScreen(
             }
         } else {
             val schedule by preferencesRepository.scheduleFlow.collectAsState(initial = BlockSchedule())
+            val semiStrictConfigs by preferencesRepository.semiStrictConfigsFlow.collectAsState(initial = emptyMap())
             val isCurrentlyActive = TimeScheduleValidator.isScheduleActive(schedule)
 
             LazyColumn(
@@ -193,9 +198,11 @@ fun AppSelectionScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(filteredApps, key = { it.packageName }) { app ->
+                    val semiStrictMinutes = semiStrictConfigs[app.packageName]
                     AppItemRow(
                         app = app,
                         isBlocked = blockedPackages.contains(app.packageName),
+                        semiStrictMinutes = semiStrictMinutes,
                         onToggle = { shouldBlock ->
                             if (!shouldBlock && schedule.strictMode && isCurrentlyActive) {
                                 android.widget.Toast.makeText(
@@ -206,6 +213,22 @@ fun AppSelectionScreen(
                             } else {
                                 coroutineScope.launch {
                                     preferencesRepository.togglePackage(app.packageName, shouldBlock)
+                                }
+                            }
+                        },
+                        onSemiStrictChange = { enabled, minutes ->
+                            coroutineScope.launch {
+                                val updated = preferencesRepository.setAppSemiStrict(
+                                    packageName = app.packageName,
+                                    enabled = enabled,
+                                    durationMinutes = minutes
+                                )
+                                if (!updated) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Strict Mode Active: Cannot loosen restrictions during active hours.",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             }
                         }
@@ -224,8 +247,13 @@ fun AppSelectionScreen(
 fun AppItemRow(
     app: BlockedApp,
     isBlocked: Boolean,
-    onToggle: (Boolean) -> Unit
+    semiStrictMinutes: Int?,
+    onToggle: (Boolean) -> Unit,
+    onSemiStrictChange: (enabled: Boolean, minutes: Int) -> Unit
 ) {
+    val isSemiStrict = semiStrictMinutes != null
+    val currentMinutes = semiStrictMinutes ?: 5
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -237,64 +265,160 @@ fun AppItemRow(
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // App Icon
-            if (app.icon != null) {
-                val bitmap = remember(app.icon) {
-                    try {
-                        app.icon.toBitmap(96, 96).asImageBitmap()
-                    } catch (e: Exception) {
-                        null
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // App Icon
+                if (app.icon != null) {
+                    val bitmap = remember(app.icon) {
+                        try {
+                            app.icon.toBitmap(96, 96).asImageBitmap()
+                        } catch (e: Exception) {
+                            null
+                        }
                     }
-                }
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = app.appName,
-                        modifier = Modifier.size(42.dp)
-                    )
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = app.appName,
+                            modifier = Modifier.size(42.dp)
+                        )
+                    } else {
+                        DefaultAppIconBadge(appName = app.appName)
+                    }
                 } else {
                     DefaultAppIconBadge(appName = app.appName)
                 }
-            } else {
-                DefaultAppIconBadge(appName = app.appName)
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = app.appName,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Switch(
+                    checked = isBlocked,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    )
+                )
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            if (isBlocked) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSemiStrict) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSemiStrict) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        ),
+                        modifier = Modifier.clickable {
+                            onSemiStrictChange(!isSemiStrict, currentMinutes)
+                        }
+                    ) {
+                        Text(
+                            text = if (isSemiStrict) "Semi-Strict • 2×/session" else "Semi-Strict: Off",
+                            color = if (isSemiStrict) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = app.appName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = app.packageName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    if (isSemiStrict) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clickable(enabled = currentMinutes > SemiStrictPassManager.MIN_DURATION_MINUTES) {
+                                        onSemiStrictChange(true, currentMinutes - 1)
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "−",
+                                        color = if (currentMinutes > SemiStrictPassManager.MIN_DURATION_MINUTES)
+                                            MaterialTheme.colorScheme.onSurface
+                                        else
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "${currentMinutes}m",
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clickable(enabled = currentMinutes < SemiStrictPassManager.MAX_DURATION_MINUTES) {
+                                        onSemiStrictChange(true, currentMinutes + 1)
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "+",
+                                        color = if (currentMinutes < SemiStrictPassManager.MAX_DURATION_MINUTES)
+                                            MaterialTheme.colorScheme.onSurface
+                                        else
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
-
-            Switch(
-                checked = isBlocked,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary
-                )
-            )
         }
     }
 }

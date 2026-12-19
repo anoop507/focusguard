@@ -60,7 +60,10 @@ class SystemOverlayManager(private val context: Context) {
         packageName: String,
         schedule: BlockSchedule,
         quotes: List<String>,
-        themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME
+        themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME,
+        semiStrictMinutes: Int? = null,
+        passesRemaining: Int = 0,
+        onUsePass: (() -> Unit)? = null
     ) {
         mainHandler.post {
             if (overlayView != null && currentBlockedPackage == packageName) {
@@ -84,7 +87,16 @@ class SystemOverlayManager(private val context: Context) {
                     "Your attention is your most valuable asset."
                 }
 
-                val view = buildOverlayView(appName, timeRemaining, quote, isDarkMode(), themeStyle)
+                val view = buildOverlayView(
+                    appName = appName,
+                    timeRemaining = timeRemaining,
+                    quote = quote,
+                    isDark = isDarkMode(),
+                    themeStyle = themeStyle,
+                    semiStrictMinutes = semiStrictMinutes,
+                    passesRemaining = passesRemaining,
+                    onUsePass = onUsePass
+                )
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -163,7 +175,10 @@ class SystemOverlayManager(private val context: Context) {
         timeRemaining: String,
         quote: String,
         isDark: Boolean,
-        themeStyle: AppThemeStyle
+        themeStyle: AppThemeStyle,
+        semiStrictMinutes: Int?,
+        passesRemaining: Int,
+        onUsePass: (() -> Unit)?
     ): View {
         val isEmerald = themeStyle == AppThemeStyle.EMERALD
         val bgHex = if (isDark) "#FA000000" else "#FAFFFFFF"
@@ -365,6 +380,48 @@ class SystemOverlayManager(private val context: Context) {
             }
         }
         root.addView(homeButton)
+
+        if (semiStrictMinutes != null && passesRemaining > 0 && onUsePass != null) {
+            val passButton = Button(context).apply {
+                text = "Use ${semiStrictMinutes}m Pass ($passesRemaining/2 left)"
+                setTextColor(Color.parseColor(primaryTextHex))
+                textSize = 14.5f
+                setTypeface(null, Typeface.BOLD)
+                isAllCaps = false
+                stateListAnimator = null
+                setPadding(dp(24), dp(14), dp(24), dp(14))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(cardHex))
+                    setStroke(dp(1), Color.parseColor(borderHex))
+                    cornerRadius = dp(16).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(16)
+                }
+                setOnClickListener {
+                    onUsePass()
+                }
+            }
+            root.addView(passButton)
+        } else if (semiStrictMinutes != null && passesRemaining <= 0) {
+            val limitNote = TextView(context).apply {
+                text = "Semi-strict limit reached (0/2 passes left this session)"
+                setTextColor(Color.parseColor(pillTextHex))
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            }
+            root.addView(limitNote)
+        }
 
         val footerHint = TextView(context).apply {
             text = "Take a breath. Your attention is worth protecting."

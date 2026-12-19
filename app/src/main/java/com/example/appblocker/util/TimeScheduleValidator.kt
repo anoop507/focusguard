@@ -81,6 +81,28 @@ object TimeScheduleValidator {
     }
 
     /**
+     * Returns a deterministic identifier for the currently active block schedule window
+     * (e.g. "2026-12-19_21:00_12:00"), or null if the schedule is not active.
+     * Ensures overnight sessions share a single key across midnight.
+     */
+    fun getActiveWindowKey(
+        schedule: BlockSchedule,
+        dateTime: LocalDateTime = LocalDateTime.now()
+    ): String? {
+        if (!isScheduleActive(schedule, dateTime)) return null
+        val startTime = LocalTime.of(schedule.startHour, schedule.startMinute)
+        val endTime = LocalTime.of(schedule.endHour, schedule.endMinute)
+        val currentTime = dateTime.toLocalTime()
+
+        val windowStartDate = if (startTime.isAfter(endTime) && currentTime.isBefore(endTime)) {
+            dateTime.toLocalDate().minusDays(1)
+        } else {
+            dateTime.toLocalDate()
+        }
+        return "${windowStartDate}_${schedule.startHour}:${schedule.startMinute}_${schedule.endHour}:${schedule.endMinute}"
+    }
+
+    /**
      * Formats time remaining into human readable string (e.g. "3h 45m" or "12m").
      */
     fun formatRemainingTime(duration: Duration): String {

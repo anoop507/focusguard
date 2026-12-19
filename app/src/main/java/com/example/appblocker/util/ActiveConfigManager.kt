@@ -21,7 +21,8 @@ object ActiveConfigManager {
         val schedule: BlockSchedule,
         val uninstallProtection: Boolean,
         val quotes: List<String> = PreferencesRepository.DEFAULT_QUOTES,
-        val themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME
+        val themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME,
+        val semiStrictApps: Map<String, Int> = emptyMap()
     )
 
     fun writeConfig(
@@ -30,9 +31,15 @@ object ActiveConfigManager {
         schedule: BlockSchedule,
         uninstallProtection: Boolean,
         quotes: List<String> = PreferencesRepository.DEFAULT_QUOTES,
-        themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME
+        themeStyle: AppThemeStyle = AppThemeStyle.MONOCHROME,
+        semiStrictApps: Map<String, Int> = emptyMap()
     ) {
         try {
+            val semiStrictJson = JSONObject().apply {
+                for ((pkg, mins) in semiStrictApps) {
+                    put(pkg, mins.coerceIn(SemiStrictPassManager.MIN_DURATION_MINUTES, SemiStrictPassManager.MAX_DURATION_MINUTES))
+                }
+            }
             val json = JSONObject().apply {
                 put("blockedPackages", JSONArray(blockedPackages))
                 put("startHour", schedule.startHour)
@@ -45,6 +52,7 @@ object ActiveConfigManager {
                 put("uninstallProtection", uninstallProtection)
                 put("quotes", JSONArray(quotes))
                 put("themeStyle", themeStyle.name)
+                put("semiStrictApps", semiStrictJson)
             }
 
             val file = File(context.filesDir, CONFIG_FILE_NAME)
@@ -124,7 +132,21 @@ object ActiveConfigManager {
                 AppThemeStyle.MONOCHROME
             }
 
-            Config(blocked, schedule, uninstallProtection, finalQuotes, themeStyle)
+            val semiStrictObj = json.optJSONObject("semiStrictApps")
+            val semiStrictApps = mutableMapOf<String, Int>()
+            if (semiStrictObj != null) {
+                val keys = semiStrictObj.keys()
+                while (keys.hasNext()) {
+                    val pkg = keys.next()
+                    val mins = semiStrictObj.optInt(pkg, 5).coerceIn(
+                        SemiStrictPassManager.MIN_DURATION_MINUTES,
+                        SemiStrictPassManager.MAX_DURATION_MINUTES
+                    )
+                    semiStrictApps[pkg] = mins
+                }
+            }
+
+            Config(blocked, schedule, uninstallProtection, finalQuotes, themeStyle, semiStrictApps)
         } catch (e: Exception) {
             Log.e(TAG, "Error reading active config", e)
             Config(

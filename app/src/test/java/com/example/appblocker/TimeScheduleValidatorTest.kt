@@ -159,4 +159,31 @@ class TimeScheduleValidatorTest {
         assertFalse("Monday 3:15 PM must be unlocked",
             TimeScheduleValidator.isScheduleActive(schedule, afterEnd))
     }
+
+    @Test
+    fun testActiveWindowKeyAcrossMidnight() {
+        val schedule = BlockSchedule(
+            startHour = 21,
+            startMinute = 0,
+            endHour = 12,
+            endMinute = 0,
+            isEnabled = true
+        )
+
+        val night = LocalDateTime.of(2026, 12, 19, 22, 30, 0)
+        val nextMorning = LocalDateTime.of(2026, 12, 20, 9, 0, 0)
+        val afternoonOutside = LocalDateTime.of(2026, 12, 20, 14, 0, 0)
+        val nextNight = LocalDateTime.of(2026, 12, 20, 21, 5, 0)
+
+        val keyNight = TimeScheduleValidator.getActiveWindowKey(schedule, night)
+        val keyMorning = TimeScheduleValidator.getActiveWindowKey(schedule, nextMorning)
+        val keyOutside = TimeScheduleValidator.getActiveWindowKey(schedule, afternoonOutside)
+        val keyNextNight = TimeScheduleValidator.getActiveWindowKey(schedule, nextNight)
+
+        assertNotNull(keyNight)
+        assertEquals("Overnight session should keep the same window key across midnight", keyNight, keyMorning)
+        assertNull("Outside block schedule should return null window key", keyOutside)
+        assertNotNull(keyNextNight)
+        assertTrue("Next night should start a new window key", keyNight != keyNextNight)
+    }
 }

@@ -32,6 +32,7 @@ import com.example.appblocker.data.repository.PreferencesRepository
 import com.example.appblocker.ui.MainActivity
 import com.example.appblocker.ui.SystemOverlayManager
 import com.example.appblocker.util.ActiveConfigManager
+import com.example.appblocker.util.SemiStrictPassManager
 import com.example.appblocker.util.TamperProtectionEngine
 import com.example.appblocker.util.TimeScheduleValidator
 
@@ -303,12 +304,26 @@ class BlockerMonitorService : Service() {
             return
         }
 
-        // 1. Selected blocked apps
+        // 1. Selected blocked apps (supports full strict or per-app semi-strict passes)
         if (activeConfig.blockedPackages.contains(targetPackage)) {
+            val semiMinutes = activeConfig.semiStrictApps[targetPackage]
+            val windowKey = TimeScheduleValidator.getActiveWindowKey(activeConfig.schedule)
+                ?: "monotonic_$monotonicLockUntilElapsedMs"
+
+            if (semiMinutes != null && SemiStrictPassManager.isPassActive(this, windowKey, targetPackage)) {
+                systemOverlayManager.hide()
+                return
+            }
+
             if (!systemOverlayManager.isShowing || targetPackage != lastBlockedPackage) {
                 lastBlockedPackage = targetPackage
                 lastBlockActionTime = now
-                enforceBlockOverlay(targetPackage)
+                if (semiMinutes != null) {
+                    val remaining = SemiStrictPassManager.getPassesRemaining(this, windowKey, targetPackage)
+                    enforceSemiStrictOverlay(targetPackage, semiMinutes, remaining, windowKey)
+                } else {
+                    enforceBlockOverlay(targetPackage)
+                }
             }
             return
         }
@@ -355,6 +370,31 @@ class BlockerMonitorService : Service() {
                 activeConfig.schedule,
                 activeConfig.quotes,
                 activeConfig.themeStyle
+            )
+        }
+    }
+
+    private fun enforceSemiStrictOverlay(
+        targetPackage: String,
+        semiMinutes: Int,
+        passesRemaining: Int,
+        windowKey: String
+    ) {
+        if (Settings.canDrawOverlays(this)) {
+            systemOverlayManager.show(
+                packageName = targetPackage,
+                schedule = activeConfig.schedule,
+                quotes = activeConfig.quotes,
+                themeStyle = activeConfig.themeStyle,
+                semiStrictMinutes = semiMinutes,
+                passesRemaining = passesRemaining,
+                onUsePass = if (passesRemaining > 0) {
+                    {
+                        if (SemiStrictPassManager.activatePass(this, windowKey, targetPackage, semiMinutes)) {
+                            systemOverlayManager.hide()
+                        }
+                    }
+                } else null
             )
         }
     }
