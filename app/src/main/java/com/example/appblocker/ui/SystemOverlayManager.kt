@@ -143,13 +143,15 @@ class SystemOverlayManager(private val context: Context) {
         try {
             val homeIntent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
             }
             context.startActivity(homeIntent)
         } catch (e: Exception) {
             Log.e(TAG, "Error navigating home", e)
         }
-        hideInternal()
+        // Do NOT blindly call hideInternal() here: if the OS blocks background startActivity
+        // (e.g. ColorOS BAL_BLOCK), hiding the overlay would expose the blocked app.
+        // BlockerMonitorService automatically calls hide() once the foreground app changes to Home.
     }
 
     private fun resolveAppName(packageName: String): String {

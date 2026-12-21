@@ -60,6 +60,7 @@ class BlockerMonitorService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var lastEventQueryTime: Long = 0L
+    private val resumedActivities = mutableMapOf<String, Pair<String, Long>>()
     private var currentForegroundPackage: String? = null
     private var currentForegroundClass: String? = null
     private var lastBlockActionTime: Long = 0L
@@ -247,20 +248,40 @@ class BlockerMonitorService : Service() {
         val events = usageStatsManager.queryEvents(queryStart, now)
         val event = UsageEvents.Event()
 
-        var latestResumedTimestamp = lastEventQueryTime
+        var latestEventTimestamp = lastEventQueryTime
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
+            if (event.timeStamp < lastEventQueryTime) continue
+            if (event.timeStamp > latestEventTimestamp) {
+                latestEventTimestamp = event.timeStamp
+            }
+
+            val pkg = event.packageName ?: continue
+            val cls = event.className ?: ""
+
             @Suppress("DEPRECATION")
             val isResumed = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
                 event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-            if (isResumed && event.timeStamp >= latestResumedTimestamp) {
-                latestResumedTimestamp = event.timeStamp
-                currentForegroundPackage = event.packageName
-                currentForegroundClass = event.className
+            @Suppress("DEPRECATION")
+            val isPausedOrStopped = event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                event.eventType == UsageEvents.Event.ACTIVITY_STOPPED
+
+            if (isResumed) {
+                resumedActivities[pkg] = cls to event.timeStamp
+                currentForegroundPackage = pkg
+                currentForegroundClass = cls
+            } else if (isPausedOrStopped) {
+                resumedActivities.remove(pkg)
+                if (currentForegroundPackage == pkg) {
+                    val topRemaining = resumedActivities.maxByOrNull { it.value.second }
+                    currentForegroundPackage = topRemaining?.key
+                    currentForegroundClass = topRemaining?.value?.first
+                }
             }
         }
-        if (latestResumedTimestamp > lastEventQueryTime) {
-            lastEventQueryTime = latestResumedTimestamp + 1L
+        if (latestEventTimestamp > lastEventQueryTime) {
+            lastEventQueryTime = latestEventTimestamp + 1L
         }
 
         // Cold-start fallback: if service started while an app was already open, resolve recent app
