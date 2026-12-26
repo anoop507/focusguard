@@ -60,7 +60,7 @@ class BlockerMonitorService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var lastEventQueryTime: Long = 0L
-    private val resumedActivities = mutableMapOf<String, Pair<String, Long>>()
+    private val resumedActivities = mutableMapOf<String, Triple<String, String, Long>>()
     private var currentForegroundPackage: String? = null
     private var currentForegroundClass: String? = null
     private var lastBlockActionTime: Long = 0L
@@ -267,16 +267,20 @@ class BlockerMonitorService : Service() {
                 event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
                 event.eventType == UsageEvents.Event.ACTIVITY_STOPPED
 
+            val activityKey = "$pkg/$cls"
             if (isResumed) {
-                resumedActivities[pkg] = cls to event.timeStamp
+                resumedActivities[activityKey] = Triple(pkg, cls, event.timeStamp)
                 currentForegroundPackage = pkg
                 currentForegroundClass = cls
             } else if (isPausedOrStopped) {
-                resumedActivities.remove(pkg)
-                if (currentForegroundPackage == pkg) {
-                    val topRemaining = resumedActivities.maxByOrNull { it.value.second }
-                    currentForegroundPackage = topRemaining?.key
-                    currentForegroundClass = topRemaining?.value?.first
+                val existing = resumedActivities[activityKey]
+                if (existing != null && existing.third <= event.timeStamp) {
+                    resumedActivities.remove(activityKey)
+                }
+                if (currentForegroundPackage == pkg && currentForegroundClass == cls) {
+                    val topRemaining = resumedActivities.values.maxByOrNull { it.third }
+                    currentForegroundPackage = topRemaining?.first
+                    currentForegroundClass = topRemaining?.second
                 }
             }
         }
